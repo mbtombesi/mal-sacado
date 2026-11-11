@@ -1353,7 +1353,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.19 · 26/10/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.20 · 11/11/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -3977,16 +3977,12 @@ function reponerStock(key) {
 function venderDesdeStock(key) {
   closeModal('modal-producto');
   openModal('modal-venta');
-  const sel = document.getElementById('v-producto');
-  if (sel) {
-    sel.value = key;
-    if (typeof sel.onchange === 'function') sel.onchange();
-  }
+  aplicarProductoVenta(key);
   document.getElementById('v-cantidad').value = 1;
   document.getElementById('v-fecha').value = today();
   setTimeout(() => {
-    const el = document.getElementById('v-comprador');
-    if (el) el.focus();
+    const el = document.getElementById('v-precio');
+    if (el) { el.focus(); el.select(); }
   }, 50);
 }
 
@@ -4213,16 +4209,25 @@ function acFilterVentaProducto() {
 }
 
 function seleccionarProductoVenta(el) {
-  const k = el.dataset.key;
+  aplicarProductoVenta(el.dataset.key);
+  acClose('ac-v-producto');
+}
+
+// Completa el formulario de "Registrar venta" (producto, talle y precio) a
+// partir de una stockKey (producto__talle). La usan tanto el buscador/
+// autocomplete (seleccionarProductoVenta) como "Vender desde Stock" (cuando
+// se abre la venta ya sabiendo qué producto/talle es, para no tener que
+// volver a elegirlo a mano).
+function aplicarProductoVenta(k) {
   const map = buildStockMap();
   const item = map[k];
   document.getElementById('v-producto').value = k;
-  document.getElementById('v-producto-search').value = item ? `${item.producto} (Talle: ${item.talle})` : '';
-  acClose('ac-v-producto');
+  const search = document.getElementById('v-producto-search');
+  if (search) search.value = item ? `${item.producto} (Talle: ${item.talle})` : '';
   const info = document.getElementById('v-stock-info');
   if (item) {
     document.getElementById('v-precio').value = item.precioVenta || '';
-    info.textContent = `Disponibles: ${item.disponible} unidades · Costo unit.: ${fmtMoney(item.costoUnit)}`;
+    if (info) info.textContent = `Disponibles: ${item.disponible} unidades · Costo unit.: ${fmtMoney(item.costoUnit)}`;
   } else if (info) {
     info.textContent = '';
   }
