@@ -1475,7 +1475,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.26 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.27 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1810,7 +1810,7 @@
   <div class="modal" style="max-width:760px;">
     <div class="modal-title">
       <span id="pedido-detalle-titulo">Pedido #0001</span>
-      <button class="modal-close" onclick="closeModal('modal-pedido')"><i class="ti ti-x"></i></button>
+      <button class="modal-close" onclick="volverDePedido()"><i class="ti ti-x"></i></button>
     </div>
     <div style="font-size:12px; color:var(--text3); margin-bottom:14px;" id="pedido-detalle-meta"></div>
 
@@ -1835,10 +1835,17 @@
       <button class="btn sm" onclick="agregarLineaPedido()"><i class="ti ti-plus"></i> Agregar producto a este pedido</button>
     </div>
 
+    <div class="form-row" style="margin-top:16px; max-width:320px;">
+      <label class="form-label">Costo de envío de este pedido ($)</label>
+      <input type="number" class="form-input" id="pedido-envio-total" min="0" placeholder="0" oninput="actualizarResumenPedido()">
+      <div class="hint" style="margin-top:5px;">Si no lo habías puesto, cargalo acá. Se reparte entre las prendas del pedido.</div>
+    </div>
+    <div id="pedido-resumen" style="font-size:13px; margin-top:6px; color:var(--text2);"></div>
+
     <p class="hint" style="margin-top:10px;">El envío total del pedido se reparte de nuevo entre todas las líneas cada vez que guardás, así que si cambiás cantidades o agregás productos, el costo por unidad se recalcula solo.</p>
 
     <div class="form-actions">
-      <button class="btn" onclick="closeModal('modal-pedido')">Cerrar sin guardar</button>
+      <button class="btn" onclick="volverDePedido()">Cerrar sin guardar</button>
       <button class="btn primary" onclick="guardarPedidoDetalle()"><i class="ti ti-device-floppy"></i> Guardar cambios</button>
     </div>
   </div>
@@ -3646,6 +3653,37 @@ function renderPedidos() {
 let _pedidoAbierto = null;
 let _pedidoNuevaLineaCount = 0;
 
+let _provAbierto = null;          // proveedor desde el que se abrió el pedido (para volver)
+let _pedidoDesdeProveedor = null;
+
+function abrirPedidoDesdeProveedor(numero) {
+  _pedidoDesdeProveedor = _provAbierto;
+  closeModal('modal-proveedor');
+  abrirPedido(numero);
+}
+
+function volverDePedido() {
+  closeModal('modal-pedido');
+  if (_pedidoDesdeProveedor) {
+    const n = _pedidoDesdeProveedor;
+    _pedidoDesdeProveedor = null;
+    openProveedorDetail(n);
+  }
+}
+
+function actualizarResumenPedido() {
+  const el = document.getElementById('pedido-resumen');
+  if (!el) return;
+  let costo = 0;
+  document.querySelectorAll('#pedido-detalle-tbody tr').forEach(f => {
+    const c = parseInt(f.querySelector('[data-field="cantidad"]')?.value) || 0;
+    const u = parseFloat(f.querySelector('[data-field="costoUnitSinEnvio"]')?.value) || 0;
+    costo += c * u;
+  });
+  const envio = parseFloat(document.getElementById('pedido-envio-total').value) || 0;
+  el.innerHTML = `Productos: <strong>${fmtMoney(costo)}</strong> · Envío: <strong>${fmtMoney(envio)}</strong> · Total del pedido: <strong style="color:var(--text);">${fmtMoney(costo + envio)}</strong>`;
+}
+
 function abrirPedido(numero) {
   const pedidos = getPedidos();
   const p = pedidos.find(x => x.numero === numero);
@@ -3655,12 +3693,15 @@ function abrirPedido(numero) {
   document.getElementById('pedido-detalle-titulo').textContent = 'Pedido ' + fmtPedidoNumero(p.numero);
   document.getElementById('pedido-detalle-meta').innerHTML = `Proveedor: <strong>${p.proveedor}</strong> · Fecha: <strong>${fmtDate(p.fecha)}</strong>${p.notas ? ' · Notas: ' + p.notas : ''}`;
   pintarLineasPedido(p.lineas);
+  document.getElementById('pedido-envio-total').value = Math.round(p.lineas.reduce((s,l) => s + (l.envioPorUnidad || 0) * l.cantidad, 0)) || '';
+  actualizarResumenPedido();
   openModal('modal-pedido');
 }
 
 function pintarLineasPedido(lineas) {
   const tbody = document.getElementById('pedido-detalle-tbody');
   tbody.innerHTML = lineas.map(l => filaPedidoHTML(l.id, l)).join('');
+  tbody.oninput = actualizarResumenPedido;
 }
 
 function filaPedidoHTML(rowId, l) {
@@ -3710,6 +3751,7 @@ function agregarLineaPedido() {
   const tempId = 'nueva-' + _pedidoNuevaLineaCount;
   const tbody = document.getElementById('pedido-detalle-tbody');
   tbody.insertAdjacentHTML('beforeend', filaPedidoHTML(tempId, null));
+  actualizarResumenPedido();
 }
 
 function guardarPedidoDetalle() {
@@ -3735,8 +3777,8 @@ function guardarPedidoDetalle() {
   if (huboError) { alert('Completá producto y cantidad en todas las filas (o quitalas si no las necesitás).'); return; }
   if (nuevasLineas.length === 0) { alert('El pedido tiene que tener al menos un producto. Si querés borrarlo entero, eliminá cada línea desde Historial.'); return; }
 
-  // Envío total del pedido (lo que realmente se pagó), sale de las líneas ORIGINALES antes de esta edición
-  const envioTotalPedido = _pedidoAbierto.lineas.reduce((s,l) => s + (l.envioPorUnidad || 0) * l.cantidad, 0);
+  // Envío total del pedido (lo que realmente se pagó): ahora se puede editar o agregar desde el campo del detalle
+  const envioTotalPedido = parseFloat(document.getElementById('pedido-envio-total').value) || 0;
   const costoTotalSinEnvio = nuevasLineas.reduce((s,l) => s + l.costoUnitSinEnvio * l.cantidad, 0);
 
   // Quitamos del array global las líneas viejas de este pedido; las reconstruimos todas
@@ -3769,6 +3811,11 @@ function guardarPedidoDetalle() {
   save();
   closeModal('modal-pedido');
   renderAll();
+  if (_pedidoDesdeProveedor) {
+    const n = _pedidoDesdeProveedor;
+    _pedidoDesdeProveedor = null;
+    openProveedorDetail(n);
+  }
 }
 
 
@@ -5526,6 +5573,7 @@ function renderProveedores() {
 // DETALLE PROVEEDOR
 // ═══════════════════════════
 function openProveedorDetail(nombre) {
+  _provAbierto = nombre;
   const comprasDelProv = DATA.compras.filter(c => c.proveedor === nombre);
   const map = buildStockMap();
 
@@ -5588,6 +5636,8 @@ function openProveedorDetail(nombre) {
   const faltaRecuperar = Math.max(0, costoRealTotal - totalRecuperado);
   const gananciaRealizada = ventasDeEsteProv.reduce((s,v) => s + v.ganancia, 0);
 
+  const pedidosDelProv = getPedidos().filter(pd => pd.proveedor === nombre).sort((a,b) => (b.fecha || '').localeCompare(a.fecha || '') || b.numero - a.numero);
+
   const kpisHtml = `
     <div class="prov-kpis">
       <div class="prov-kpi">
@@ -5631,6 +5681,16 @@ function openProveedorDetail(nombre) {
         <span>${faltaRecuperar > 0 ? `Falta recuperar: <strong style="color:var(--orange)">${fmtMoney(faltaRecuperar)}</strong>` : '<strong style="color:var(--green)">✓ Inversión recuperada</strong>'}</span>
       </div>
     </div>
+    ${pedidosDelProv.length > 0 ? `
+    <div style="margin-bottom:18px;">
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--text3); margin-bottom:8px;">Pedidos a este proveedor</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        ${pedidosDelProv.map(pd => `<button type="button" class="btn sm" style="flex-direction:column; align-items:flex-start; gap:2px; padding:8px 12px; min-height:44px;" onclick="abrirPedidoDesdeProveedor(${pd.numero})" title="Ver y editar el pedido ${fmtPedidoNumero(pd.numero)}">
+          <strong>${fmtDate(pd.fecha)}</strong>
+          <span style="font-size:11px; color:var(--text3);">${fmtPedidoNumero(pd.numero)} · ${fmtMoney(pd.lineas.reduce((t,l) => t + l.cantidad * l.costoUnit, 0))}</span>
+        </button>`).join('')}
+      </div>
+    </div>` : ''}
     ${enviosDelProv.length > 0 ? `
     <div class="prov-envios-section">
       <div class="prov-envios-title">
