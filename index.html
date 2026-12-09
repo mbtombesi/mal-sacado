@@ -1361,6 +1361,69 @@
   .prod-recovery-label {
     display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); margin-top: 3px;
   }
+
+  /* ── MENÚ LATERAL DESPLEGABLE (sobre la pantalla, en PC y celular) ── */
+  .app-shell { display: block !important; }
+  .sidebar {
+    position: fixed !important; top: 0 !important; left: 0 !important; bottom: 0 !important;
+    height: 100vh !important; height: 100dvh !important; width: 290px !important; max-width: 86vw;
+    z-index: 200; transform: translateX(-104%); transition: transform .22s ease;
+    border-right: 1px solid var(--border) !important; border-bottom: none !important;
+    overflow-y: auto; box-shadow: none;
+  }
+  .sidebar.open { transform: none; box-shadow: 12px 0 40px rgba(0,0,0,.6); }
+  .nav-scrim {
+    position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.55);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .nav-scrim.open { opacity: 1; pointer-events: auto; }
+  .nav-tabs {
+    position: static !important; flex-direction: column !important; overflow-x: visible !important;
+    overflow-y: auto !important; box-shadow: none !important; border-top: none !important;
+    padding: 10px !important; gap: 2px !important; flex: 1 !important; scroll-snap-type: none !important;
+  }
+  .nav-tabs .tab-btn {
+    flex-direction: row !important; width: 100% !important; min-width: 0 !important;
+    font-size: 14px !important; padding: 12px 12px !important; gap: 10px !important;
+    border-top: 0 !important; min-height: 44px; white-space: nowrap;
+  }
+  .nav-tabs .tab-btn i { font-size: 18px !important; }
+  .nav-tabs .tab-btn.active { background: var(--surface2) !important; color: var(--accent) !important; }
+  .nav-tabs .tab-btn.active::before { display: block !important; left: 0; }
+  .nav-tabs .tab-btn .badge { margin-left: auto !important; }
+  .sidebar-logo .logo-sub { display: block !important; }
+  .sidebar-status { flex-direction: column !important; }
+  .sidebar-foot { border-top: 1px solid var(--border) !important; padding: 10px !important; }
+  .sidebar-foot .tab-btn { min-height: 44px; font-size: 14px; }
+  .tab-btn.promo-btn { border: 1px solid var(--accent); color: var(--accent); margin-bottom: 6px; font-weight: 600; }
+  .tab-btn.promo-btn:hover { background: rgba(232,255,71,0.08); }
+  .menu-btn {
+    flex: 0 0 44px; width: 44px; height: 44px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--border2); background: var(--surface2); color: var(--text);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  }
+  .menu-btn:hover { background: #2a2a2a; }
+  body { padding-bottom: 60px !important; }
+
+  /* ── STOCK: círculo de unidades y costo con detalle ── */
+  .stock-circle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--accent);
+    color: var(--accent); font-weight: 700; font-size: 15px;
+  }
+  .costo-btn {
+    background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 4px 0;
+    text-decoration: underline dotted; text-underline-offset: 4px; min-height: 32px;
+  }
+  .costo-prom { font-size: 10px; color: var(--text3); }
+  #costo-detalle-overlay {
+    position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.7);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  #costo-detalle-overlay .cd-box {
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 14px;
+    padding: 20px; width: 100%; max-width: 460px; max-height: 88vh; overflow: auto;
+  }
 </style>
 </head>
 <body>
@@ -1371,7 +1434,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.22 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.23 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1412,15 +1475,20 @@
   </nav>
 
   <div class="sidebar-foot">
+    <button class="tab-btn promo-btn" onclick="toggleMenu(false); abrirSimuladorDescuento();" title="Armar una promo con descuentos sobre productos elegidos"><i class="ti ti-plus"></i><span>CREAR PROMOS</span></button>
     <a class="tab-btn" href="https://www.arca.gob.ar/" target="_blank" rel="noopener" title="Ir a ARCA (ex AFIP) a facturar"><i class="ti ti-file-invoice"></i><span>ARCA</span></a>
     <button class="tab-btn" onclick="openModal('modal-importexport')" title="Importar / Exportar datos"><i class="ti ti-database-import"></i><span>Importar / Exportar</span></button>
   </div>
 </aside>
+<div class="nav-scrim" id="nav-scrim" onclick="toggleMenu(false)"></div>
 
 <!-- MAIN -->
 <div class="main">
 <div class="main-topbar">
+  <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+  <button class="menu-btn" onclick="toggleMenu()" aria-label="Abrir menú" aria-expanded="false" id="menu-btn"><i class="ti ti-menu-2"></i></button>
   <h1 id="main-title"><i class="ti ti-package"></i> Stock</h1>
+  </div>
   <div class="header-actions">
     <button class="btn" id="btn-deshacer" onclick="deshacerCambio()" title="Deshacer el último cambio guardado" disabled><i class="ti ti-arrow-back-up"></i><span class="btn-label"> Deshacer</span></button>
     <button class="btn" onclick="openModal('modal-envio')" title="Registrar gasto de envío"><i class="ti ti-truck"></i><span class="btn-label"> Envío</span></button>
@@ -2545,7 +2613,7 @@
 <div class="overlay" id="modal-simulador-descuento">
   <div class="modal" style="max-width:720px;">
     <div class="modal-title">
-      Simulador de descuentos
+      Crear promos
       <button class="modal-close" onclick="closeModal('modal-simulador-descuento')"><i class="ti ti-x"></i></button>
     </div>
     <div class="hint" style="margin-bottom:16px;">Elegí uno o varios productos y un porcentaje, y mirá cómo quedaría el precio — útil antes de mandar un cupón o armar una promo.</div>
@@ -3249,6 +3317,8 @@ function buildStockMap() {
         categoria: c.categoria,
         proveedor: c.proveedor,
         costoUnit: c.costoUnit,
+        costoSuma: 0,
+        costoVaria: false,
         precioVenta: c.precioVenta,
         totalComprado: 0,
         disponible: 0,
@@ -3258,10 +3328,18 @@ function buildStockMap() {
     }
     map[k].totalComprado += c.cantidad;
     map[k].disponible += c.cantidad;
+    map[k].costoSuma += (c.costoUnit || 0) * c.cantidad;
+    if (c.costoUnit !== map[k].costoUnit) map[k].costoVaria = true;
     map[k].compraIds.push(c.id);
     if (c.fecha < map[k].fechaPrimeraCompra) map[k].fechaPrimeraCompra = c.fecha;
   });
 
+  // Costo promedio ponderado: si compraste el mismo producto a distintos
+  // precios, el costo es el promedio ponderado por unidades (con el envío ya
+  // prorrateado en cada compra). Las ventas ya hechas guardan su propio costo.
+  Object.values(map).forEach(m => {
+    if (m.totalComprado > 0) m.costoUnit = Math.round(m.costoSuma / m.totalComprado);
+  });
   DATA.ventas.forEach(v => {
     const k = v.stockKey;
     if (map[k]) {
@@ -3300,7 +3378,9 @@ function buildStockPorProducto() {
     p.ganPot = p.talles.reduce((s, t) => s + Math.max(0, t.disponible) * (t.precioVenta - t.costoUnit), 0);
     // Precio/costo representativos (el del primer talle) para mostrar un valor único en el renglón.
     p.precioVenta = p.talles[0].precioVenta;
-    p.costoUnit = p.talles[0].costoUnit;
+    const cantTot = p.talles.reduce((a, t) => a + t.totalComprado, 0);
+    p.costoUnit = cantTot > 0 ? Math.round(p.talles.reduce((a, t) => a + t.costoSuma, 0) / cantTot) : p.talles[0].costoUnit;
+    p.costoVaria = p.talles.some(t => t.costoVaria) || new Set(p.talles.map(t => t.costoUnit)).size > 1;
     p.precioVariable = new Set(p.talles.map(t => t.precioVenta)).size > 1;
   });
   return porProducto;
@@ -3803,7 +3883,48 @@ document.querySelectorAll('.overlay').forEach(o => {
 // ═══════════════════════════
 // TABS
 // ═══════════════════════════
+function abrirDetalleCosto(productoEncoded, event) {
+  if (event) { event.stopPropagation(); event.preventDefault(); }
+  const producto = decodeURIComponent(productoEncoded);
+  const p = buildStockPorProducto()[producto];
+  if (!p) return;
+  const compras = DATA.compras.filter(c => c.producto === producto).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+  const filas = compras.map(c => `
+    <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; gap:12px; font-size:13px; margin-bottom:8px;">
+      <span>${fmtDate(c.fecha)} · ${c.proveedor || ''}<br><span style="color:var(--text3);">${c.cantidad} u. (${c.talle}) a ${fmtMoney(c.costoUnit)} c/u con envío</span></span>
+      <strong style="white-space:nowrap;">${fmtMoney(c.costoUnit * c.cantidad)}</strong>
+    </div>`).join('');
+  const old = document.getElementById('costo-detalle-overlay');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'costo-detalle-overlay';
+  el.innerHTML = `<div class="cd-box" role="dialog" aria-modal="true">
+    <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:10px;">
+      <div><div style="font-size:11px; letter-spacing:1.5px; color:var(--text3);">DE DÓNDE SALE EL COSTO</div>
+      <div style="font-weight:700; margin-top:4px;">${p.producto}</div></div>
+      <button class="btn" onclick="document.getElementById('costo-detalle-overlay').remove()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div style="font-size:28px; font-weight:700; margin-bottom:12px;">${fmtMoney(p.costoUnit)}</div>
+    ${filas || '<div style="color:var(--text3); font-size:13px;">Todavía no hay compras cargadas.</div>'}
+    <div style="font-size:12px; color:var(--text3); line-height:1.4;">Promedio ponderado por unidades, con el envío repartido en cada compra. Las ventas ya hechas conservan el costo que tenían ese día.</div>
+  </div>`;
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  document.body.appendChild(el);
+}
+
+function toggleMenu(force) {
+  const sb = document.querySelector('.sidebar');
+  const sc = document.getElementById('nav-scrim');
+  const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+  sb.classList.toggle('open', open);
+  if (sc) sc.classList.toggle('open', open);
+  const mb = document.getElementById('menu-btn');
+  if (mb) mb.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
+
 function showTab(id, btn) {
+  toggleMenu(false);
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -5713,8 +5834,10 @@ async function renderStock() {
       const repKey = p.producto + '__' + p.talles[0].talle;
       const tnEstado = estadoVerificacionTN(p);
       const tnProductoEnc = encodeURIComponent(p.producto);
-      const tnLabel = tnEstado === 'ok' ? 'Verificado' : tnEstado === 'cambio' ? 'Cambió ⚠' : 'Marcar OK';
-      const tnIcon = tnEstado === 'ok' ? 'ti-square-check' : tnEstado === 'cambio' ? 'ti-alert-triangle' : 'ti-square';
+      const tnVf = getVerificacionTN(p.producto);
+      const tnFechaCorta = tnVf ? new Date(tnVf.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '';
+      const tnLabel = tnEstado === 'ok' ? 'OK · ' + tnFechaCorta : tnEstado === 'cambio' ? '! REVISAR' : 'Marcar OK';
+      const tnIcon = tnEstado === 'ok' ? 'ti-square-check' : tnEstado === 'cambio' ? 'ti-alert-circle' : 'ti-square';
       const tnV = getVerificacionTN(p.producto);
       const tnTitle = tnEstado === 'ok'
         ? `Verificado el ${tnV ? new Date(tnV.fecha).toLocaleDateString('es-AR') : ''}. Click para desmarcar.`
@@ -5725,8 +5848,8 @@ async function renderStock() {
         <tr class="stock-row" data-key="${repKey}" style="cursor:pointer;">
           <td class="font-bold"><span class="badge ${catColor}" style="margin-right:6px;">${p.categoria}</span>${p.producto}</td>
           <td style="display:flex; flex-wrap:wrap; gap:4px;">${chipsTalles(p)}</td>
-          <td class="num" style="font-weight:700; color:${qtyColor};">${qty}</td>
-          <td class="num">${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.costoUnit)}</td>
+          <td class="num"><span class="stock-circle" title="Ver stock por talle">${qty}</span></td>
+          <td class="num"><button type="button" class="costo-btn" title="Ver de dónde sale el costo" onclick="abrirDetalleCosto('${tnProductoEnc}', event)">${fmtMoney(p.costoUnit)}</button>${p.costoVaria ? '<div class="costo-prom">promedio</div>' : ''}</td>
           <td class="num">${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.precioVenta)}</td>
           <td class="num" style="vertical-align:middle;">
             <div>${promoTn ? fmtMoney(promoTn) : '—'}</div>
