@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.35 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.36 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -2779,7 +2779,7 @@
       Crear promos
       <button class="modal-close" onclick="closeModal('modal-simulador-descuento')"><i class="ti ti-x"></i></button>
     </div>
-    <div class="hint" style="margin-bottom:16px;">Elegí uno o varios productos y un porcentaje, y mirá cómo quedaría el precio — útil antes de mandar un cupón o armar una promo.</div>
+    <div class="hint" style="margin-bottom:16px;">Elegí uno o varios productos y un porcentaje, y mirá cómo quedaría el precio — útil antes de mandar un cupón o armar una promo. Además te muestra a cuánto cargarlo en Tienda Nube (el precio de la página lleva el 20% extra de transferencia, por eso es más alto que el de transferencia).</div>
 
     <div class="form-row">
       <label class="form-label">Buscar producto</label>
@@ -2812,9 +2812,9 @@
       </div>
       <div class="table-wrap" style="max-height:240px; overflow-y:auto;">
         <table>
-          <thead><tr><th>Producto</th><th>Talle</th><th class="num">Precio actual</th><th class="num">Precio c/desc.</th><th class="num">Gan. actual</th><th class="num">Gan. c/desc.</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Talle</th><th class="num">Transf. actual</th><th class="num">Transf. c/desc.</th><th class="num" style="color:var(--accent);">Tienda Nube: precio normal</th><th class="num" style="color:var(--accent);">Tienda Nube: precio promo a cargar</th><th class="num">Gan. actual</th><th class="num">Gan. c/desc.</th></tr></thead>
           <tbody id="sim-preview-body">
-            <tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>
+            <tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>
           </tbody>
         </table>
       </div>
@@ -6287,7 +6287,7 @@ function renderSimuladorPreview() {
     );
 
   if (filas.length === 0) {
-    body.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>';
+    body.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>';
     if (count) count.textContent = '';
     return;
   }
@@ -6306,6 +6306,8 @@ function renderSimuladorPreview() {
         <td>${v.talle}</td>
         <td class="num">${fmtMoney(v.precioVenta)}</td>
         <td class="num" style="color:var(--accent); font-weight:700;">${fmtMoney(precioConDesc)}</td>
+        <td class="num" style="color:var(--text2);">${fmtMoney(Math.round(v.precioVenta / 0.8))}</td>
+        <td class="num" style="color:var(--accent); font-weight:800;">${fmtMoney(Math.round(precioConDesc / 0.8))}</td>
         <td class="num" style="color:var(--text3);">${fmtMoney(ganActual)}</td>
         <td class="num" style="color:${ganColor}; font-weight:700;">${fmtMoney(ganConDesc)}${ganConDesc < 0 ? ' ⚠' : ''}</td>
       </tr>`;
@@ -6328,7 +6330,7 @@ function copiarListaDescuento() {
 
   const lineas = filas.map(v => {
     const precioConDesc = v.precioVenta * (1 - pct / 100);
-    return `${v.producto} (talle ${v.talle}): ${fmtMoney(v.precioVenta)} → ${fmtMoney(precioConDesc)}`;
+    return `${v.producto} (talle ${v.talle}): transferencia ${fmtMoney(v.precioVenta)} → ${fmtMoney(precioConDesc)} | Tienda Nube: normal ${fmtMoney(Math.round(v.precioVenta / 0.8))} → promo ${fmtMoney(Math.round(precioConDesc / 0.8))}`;
   });
   const texto = `${pct}% OFF\n` + lineas.join('\n');
 
