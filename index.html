@@ -503,7 +503,16 @@
   .encargue-card.tipo-proveedor { border-left: 3px solid var(--blue); }
   .encargue-main { flex: 1; min-width: 200px; }
   .encargue-meta { font-size: 11px; color: var(--text3); margin-top: 3px; }
-  .encargue-actions { display: flex; gap: 8px; }
+  .encargue-actions { display: flex; gap: 8px; align-self: flex-start; }
+  .enc-head { display:flex; align-items:center; gap:12px; cursor:pointer; user-select:none; }
+  .enc-chev { flex:none; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:1px solid var(--border2); border-radius:8px; color:var(--text2); font-size:18px; transition:transform .15s; }
+  .enc-chev.open { transform:rotate(180deg); color:var(--accent); }
+  .enc-nombre { font-size:20px; font-weight:700; line-height:1.2; color:var(--text); }
+  .enc-sub { font-size:12px; color:var(--text3); margin-top:2px; }
+  .enc-saldo { margin-left:auto; text-align:right; line-height:1.1; padding-left:8px; }
+  .enc-saldo small { display:block; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--text3); }
+  .enc-saldo strong { font-size:20px; color:var(--accent); }
+  .enc-detalle { margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:13px; }
   .tipo-toggle { display: flex; gap: 8px; margin-bottom: 4px; }
   .tipo-toggle button {
     flex: 1; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border);
@@ -1475,7 +1484,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.29 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.30 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -4397,6 +4406,12 @@ function venderDesdeStock(key) {
 // ENCARGUES (compras a proveedores o pedidos de clientes que aún no llegaron)
 // ═══════════════════════════
 let encargueFilter = 'todos';
+const encAbiertos = new Set();
+function toggleEncDetalle(id) {
+  const k = String(id);
+  if (encAbiertos.has(k)) encAbiertos.delete(k); else encAbiertos.add(k);
+  renderEncargues();
+}
 
 function setEncargueTipo(tipo) {
   document.getElementById('enc-tipo').value = tipo;
@@ -4756,24 +4771,40 @@ function renderEncargues() {
     const llego = e.estado === 'llego';
     const atrasado = !llego && e.fechaEstimada && e.fechaEstimada < hoy;
     const tt = encTotales(encItems(e), e.descuento, e.sena);
-    const senaHtml = (esCliente && (e.sena || e.descuento)) ? `<div style="margin-top:4px; font-size:13px; color:var(--text2);"><i class="ti ti-cash" style="font-size:12px;"></i> ${e.descuento ? `Subtotal ${fmtMoney(tt.sub)} · Desc. ${tt.pct}% (−${fmtMoney(tt.desc)}) · ` : ''}Total ${fmtMoney(tt.total)}${e.sena ? ` · Seña ${fmtMoney(e.sena)} · <strong style="color:var(--accent);">Falta pagar ${fmtMoney(tt.falta)}</strong>` : ''}</div>` : '';
+    const abierto = encAbiertos.has(String(e.id));
+    const items = encItems(e);
+    const cuentaHtml = (esCliente && (e.sena || e.descuento)) ? `<div style="margin-top:6px; color:var(--text2);"><i class="ti ti-cash" style="font-size:12px;"></i> ${e.descuento ? `Subtotal ${fmtMoney(tt.sub)} · Desc. ${tt.pct}% (−${fmtMoney(tt.desc)}) · ` : ''}Total ${fmtMoney(tt.total)}${e.sena ? ` · Seña ${fmtMoney(e.sena)}` : ''}</div>` : '';
+    const estadoHtml = llego
+      ? `<span class="badge green" style="margin-left:8px; vertical-align:middle;"><i class="ti ti-package"></i> Llegó · falta entregar</span>`
+      : (atrasado ? `<span class="badge" style="margin-left:8px; vertical-align:middle; color:var(--orange);">atrasado</span>` : '');
+    const saldoHtml = (esCliente && tt.total > 0)
+      ? `<div class="enc-saldo"><small>${tt.falta > 0 ? 'Debe' : 'Pagado'}</small><strong>${fmtMoney(tt.falta)}</strong></div>` : '';
+    const subHtml = esCliente
+      ? `<div class="enc-sub">${items.length} producto${items.length !== 1 ? 's' : ''}</div>`
+      : `<div class="enc-sub">Proveedor · ${items.length} producto${items.length !== 1 ? 's' : ''}</div>`;
     return `
       <div class="encargue-card tipo-${e.tipo}">
         <div class="encargue-main">
-          ${encItems(e).map(i => `<div style="font-size:13px; font-weight:600; color:var(--text);">
-            ${i.producto} <span style="color:var(--text3); font-weight:400;">— Talle ${i.talle} × ${i.cantidad}${esCliente && i.precioVenta ? ' · ' + fmtMoney(i.precioVenta) : ''}</span>
-          </div>`).join('')}
-          <div class="encargue-meta">
-            <span class="badge ${esCliente ? 'accent' : 'blue'}">${esCliente ? 'Cliente' : 'Proveedor'}: ${e.quien}</span>
-            ${e.telefono ? `<span style="margin-left:8px;"><i class="ti ti-phone" style="font-size:11px;"></i> ${e.telefono}</span>` : ''}
-            ${llego ? `<span class="badge green" style="margin-left:8px;"><i class="ti ti-package"></i> Llegó ${e.fechaLlegada ? fmtDate(e.fechaLlegada) : ''} · falta entregar</span>` : e.fechaEstimada ? `<span style="margin-left:8px;">Llegada estimada: ${fmtDate(e.fechaEstimada)}${atrasado ? ' <strong style=\"color:var(--orange);\">(atrasado)</strong>' : ''}</span>` : `<span style="margin-left:8px;">Pedido el ${fmtDate(e.fechaPedido)}</span>`}
-            ${e.notas ? `<div style="margin-top:3px;">${e.notas}</div>` : ''}
-            ${senaHtml}
-            ${e.envio ? `<div style="margin-top:4px; color:var(--text2);"><i class="ti ti-truck-delivery" style="font-size:12px;"></i> ${e.envio.tipo === 'bahia'
-              ? 'Envío Bahía Blanca — ' + (e.envio.direccion || '')
-              : 'Correo Argentino — ' + (e.envio.nombre || '') + ', ' + (e.envio.localidad || '') + ' (' + (e.envio.provincia || '') + '), CP ' + (e.envio.cp || '') + ' · ' + (e.envio.entrega || '') + ' · DNI ' + (e.envio.dni || '') + ' · ' + (e.envio.email || '') + (e.envio.contacto ? ' · Tel. ' + e.envio.contacto : '')}
-              <button type="button" class="btn sm" style="margin-left:6px; padding:2px 8px;" onclick="copiarDatosEnvio(${e.id})"><i class="ti ti-copy"></i> Copiar datos</button></div>` : ''}
+          <div class="enc-head" onclick="toggleEncDetalle(${e.id})" title="${abierto ? 'Ocultar' : 'Ver'} detalles">
+            <span class="enc-chev ${abierto ? 'open' : ''}"><i class="ti ti-chevron-down"></i></span>
+            <div><div class="enc-nombre">${e.quien}${estadoHtml}</div>${subHtml}</div>
+            ${saldoHtml}
           </div>
+          ${abierto ? `<div class="enc-detalle">
+            ${items.map(i => `<div style="font-weight:600; color:var(--text);">
+              ${i.producto} <span style="color:var(--text3); font-weight:400;">— Talle ${i.talle} × ${i.cantidad}${esCliente && i.precioVenta ? ' · ' + fmtMoney(i.precioVenta) : ''}</span>
+            </div>`).join('')}
+            <div class="encargue-meta" style="font-size:12px;">
+              ${e.telefono ? `<div style="margin-top:4px;"><i class="ti ti-phone" style="font-size:12px;"></i> ${e.telefono}</div>` : ''}
+              ${llego ? `<div style="margin-top:3px;">Llegó el ${e.fechaLlegada ? fmtDate(e.fechaLlegada) : ''}</div>` : e.fechaEstimada ? `<div style="margin-top:3px;">Llegada estimada: ${fmtDate(e.fechaEstimada)}${atrasado ? ' <strong style="color:var(--orange);">(atrasado)</strong>' : ''}</div>` : `<div style="margin-top:3px;">Pedido el ${fmtDate(e.fechaPedido)}</div>`}
+              ${e.notas ? `<div style="margin-top:3px;">${e.notas}</div>` : ''}
+              ${cuentaHtml}
+              ${e.envio ? `<div style="margin-top:6px; color:var(--text2);"><i class="ti ti-truck-delivery" style="font-size:12px;"></i> ${e.envio.tipo === 'bahia'
+                ? 'Envío Bahía Blanca — ' + (e.envio.direccion || '')
+                : 'Correo Argentino — ' + (e.envio.nombre || '') + ', ' + (e.envio.localidad || '') + ' (' + (e.envio.provincia || '') + '), CP ' + (e.envio.cp || '') + ' · ' + (e.envio.entrega || '') + ' · DNI ' + (e.envio.dni || '') + ' · ' + (e.envio.email || '') + (e.envio.contacto ? ' · Tel. ' + e.envio.contacto : '')}
+                <button type="button" class="btn sm" style="margin-left:6px; padding:2px 8px;" onclick="copiarDatosEnvio(${e.id})"><i class="ti ti-copy"></i> Copiar datos</button></div>` : ''}
+            </div>
+          </div>` : ''}
         </div>
         <div class="encargue-actions">
           <button class="btn-icon" onclick="editarEncargue(${e.id})" title="Editar"><i class="ti ti-pencil"></i></button>
