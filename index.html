@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mal Sacado — Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1424,6 +1424,45 @@
     background: var(--surface); border: 1px solid var(--border2); border-radius: 14px;
     padding: 20px; width: 100%; max-width: 460px; max-height: 88vh; overflow: auto;
   }
+
+  /* ══ DISEÑO NUEVO: negro + amarillo, 5 secciones ══ */
+  :root { --accent:#F2C200; --accent2:#c9a000; --bg:#0B0B0B; }
+  body { font-family:'Archivo','DM Sans',sans-serif; }
+  .main-topbar { justify-content:flex-start; gap:14px; flex-wrap:nowrap; padding:18px 24px; }
+  .main-topbar .header-actions { margin-left:auto; }
+  .brand { font-weight:800; font-size:22px; letter-spacing:4px; }
+  .page-title { font-family:inherit; font-weight:800; font-size:40px; letter-spacing:1px; text-transform:uppercase; margin:22px 32px 0; }
+  .nav-tabs .tab-btn i { display:none !important; }
+  .nav-tabs .tab-btn span { text-transform:uppercase; letter-spacing:1px; font-weight:800; }
+  .sidebar-foot .tab-btn span { text-transform:uppercase; letter-spacing:1px; font-weight:800; }
+  .sidebar-foot .tab-btn i { display:none; }
+  .sidebar-logo .logo-main { font-family:inherit; font-weight:800; font-size:20px; letter-spacing:3px; text-transform:uppercase; }
+  .sidebar-logo .logo-sub, #last-updated-badge, .sidebar-logo .logo-main + span { display:none !important; }
+  .tab-btn.promo-btn i { display:inline-block !important; }
+  #tab-stock .tab-toolbar-right, #stock-tn-filter, #stock-tn-summary, #stock-view-controls { display:none !important; }
+  button.stock-circle { background:transparent; cursor:pointer; font-family:inherit; }
+  button.stock-circle:hover { background:var(--accent); color:#0B0B0B; }
+  .cell-stack { display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+  .ctrl-btn { display:flex; align-items:center; gap:10px; background:transparent; border:0; padding:0; min-height:44px; cursor:pointer; text-align:left; font-family:inherit; }
+  .ctrl-btn .ctrl-box { width:38px; height:38px; box-sizing:border-box; border-radius:8px; border:2px solid currentColor; display:flex; align-items:center; justify-content:center; }
+  .ctrl-btn .ctrl-txt { display:flex; flex-direction:column; font-size:12px; line-height:1.3; }
+  .ctrl-btn .ctrl-txt small { color:var(--text2); font-size:11px; }
+  .tabla-talles th, .tabla-talles td { border-bottom:1px solid var(--border); text-align:center; padding:10px 12px; }
+  .tabla-talles th:first-child { text-align:left; }
+  .ctrl-ok { color:var(--green); } .ctrl-rev { color:var(--orange); }
+  @media (max-width:760px) {
+    .main-topbar { padding:12px 14px; }
+    .page-title { font-size:30px; margin:16px 14px 0; }
+    #tab-stock .table-wrap { overflow-x:visible !important; }
+    #tab-stock table, #tab-stock tbody, #tab-stock tr, #tab-stock td { display:block; width:auto !important; min-width:0 !important; max-width:100%; box-sizing:border-box; }
+    #tab-stock thead { display:none; }
+    #tab-stock tr.stock-row { border-bottom:1px solid var(--border); padding:10px 2px; }
+    #tab-stock td { border:0 !important; padding:6px 12px !important; text-align:left !important; }
+    #tab-stock td.stock-name { font-size:16px; }
+    #tab-stock td[data-label] { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:34px; }
+    #tab-stock td[data-label]::before { content:attr(data-label); font-size:11px; letter-spacing:1.5px; color:var(--text3); font-weight:600; }
+    #tab-stock .cell-stack { align-items:flex-end; }
+  }
 </style>
 </head>
 <body>
@@ -1434,7 +1473,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.23 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.24 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1461,17 +1500,17 @@
 
   <nav class="nav-tabs">
     <button class="tab-btn active" onclick="showTab('tab-stock', this)"><i class="ti ti-package"></i><span>Stock</span></button>
-    <button class="tab-btn" onclick="showTab('tab-inicio', this)"><i class="ti ti-home"></i><span>Inicio</span></button>
-    <button class="tab-btn" onclick="showTab('tab-resumen', this)"><i class="ti ti-layout-dashboard"></i><span>Resumen</span></button>
-    <button class="tab-btn" onclick="showTab('tab-proveedores', this)"><i class="ti ti-building-store"></i><span>Proveedores</span></button>
-    <button class="tab-btn" onclick="showTab('tab-pedidos', this)"><i class="ti ti-list-numbers"></i><span>Pedidos</span></button>
     <button class="tab-btn" onclick="showTab('tab-encargues', this)"><i class="ti ti-hourglass"></i><span>Encargues</span><span class="badge orange" id="nav-encargues-badge" style="display:none;"></span></button>
+    <button class="tab-btn" onclick="showTab('tab-pedidos', this)"><i class="ti ti-list-numbers"></i><span>Pedidos</span></button>
+    <button class="tab-btn" onclick="showTab('tab-proveedores', this)"><i class="ti ti-building-store"></i><span>Proveedores</span></button>
     <button class="tab-btn" onclick="showTab('tab-ventas', this)"><i class="ti ti-chart-line"></i><span>Ventas</span></button>
-    <button class="tab-btn" onclick="showTab('tab-rotacion', this)"><i class="ti ti-rotate-clockwise"></i><span>Rotación</span></button>
-    <button class="tab-btn" onclick="showTab('tab-estrategia', this)"><i class="ti ti-bulb"></i><span>Estrategia</span></button>
-    <button class="tab-btn" onclick="showTab('tab-gastos', this)"><i class="ti ti-receipt-2"></i><span>Gastos</span></button>
-    <button class="tab-btn" onclick="showTab('tab-informes', this)"><i class="ti ti-report-analytics"></i><span>Informes</span></button>
-    <button class="tab-btn" onclick="showTab('tab-historial', this)"><i class="ti ti-clock-history"></i><span>Historial</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-inicio', this)"><i class="ti ti-home"></i><span>Inicio</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-resumen', this)"><i class="ti ti-layout-dashboard"></i><span>Resumen</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-rotacion', this)"><i class="ti ti-rotate-clockwise"></i><span>Rotación</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-estrategia', this)"><i class="ti ti-bulb"></i><span>Estrategia</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-gastos', this)"><i class="ti ti-receipt-2"></i><span>Gastos</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-informes', this)"><i class="ti ti-report-analytics"></i><span>Informes</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-historial', this)"><i class="ti ti-clock-history"></i><span>Historial</span></button>
   </nav>
 
   <div class="sidebar-foot">
@@ -1485,18 +1524,13 @@
 <!-- MAIN -->
 <div class="main">
 <div class="main-topbar">
-  <div style="display:flex;align-items:center;gap:12px;min-width:0;">
   <button class="menu-btn" onclick="toggleMenu()" aria-label="Abrir menú" aria-expanded="false" id="menu-btn"><i class="ti ti-menu-2"></i></button>
-  <h1 id="main-title"><i class="ti ti-package"></i> Stock</h1>
-  </div>
+  <span class="brand">MAL SACADO</span>
   <div class="header-actions">
     <button class="btn" id="btn-deshacer" onclick="deshacerCambio()" title="Deshacer el último cambio guardado" disabled><i class="ti ti-arrow-back-up"></i><span class="btn-label"> Deshacer</span></button>
-    <button class="btn" onclick="openModal('modal-envio')" title="Registrar gasto de envío"><i class="ti ti-truck"></i><span class="btn-label"> Envío</span></button>
-    <button class="btn" onclick="openModal('modal-venta')"><i class="ti ti-shopping-cart"></i><span class="btn-label"> Venta</span></button>
-    <button class="btn" onclick="openModal('modal-encargue')" title="Registrar un encargue pendiente"><i class="ti ti-hourglass"></i><span class="btn-label"> Encargue</span></button>
-    <button class="btn primary" onclick="openModal('modal-compra')"><i class="ti ti-plus"></i><span class="btn-label"> Compra</span></button>
   </div>
 </div>
+<h1 id="main-title" class="page-title">STOCK</h1>
 
 <!-- ═══════════════════════════════════════
      TAB 0: INICIO
@@ -1750,6 +1784,10 @@
 <div id="tab-pedidos" class="section container">
 
   <div class="tab-toolbar">
+    <div class="tab-toolbar-right" style="order:2;">
+      <button class="btn sm" onclick="openModal('modal-envio')" title="Registrar gasto de envío"><i class="ti ti-truck"></i> Envío</button>
+      <button class="btn primary sm" onclick="openModal('modal-compra')"><i class="ti ti-plus"></i> Cargar pedido</button>
+    </div>
     <div class="tab-toolbar-left">
       <input type="text" class="form-input" style="max-width:260px; font-size:13px;" placeholder="Buscar por número o proveedor..." id="pedidos-search" name="pedidos-search-nofill" autocomplete="off" oninput="renderPedidos()">
     </div>
@@ -1849,16 +1887,15 @@
           <thead>
             <tr>
               <th>Producto</th>
-              <th>Talles</th>
               <th class="num">Stock</th>
               <th class="num">Costo</th>
               <th class="num">Precio venta</th>
-              <th class="num">Tiendanube</th>
-              <th class="num">Gan. estimada</th>
+              <th class="num">Tienda Nube</th>
+              <th>Control</th>
             </tr>
           </thead>
           <tbody id="stock-tbody">
-            <tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text3);">Sin productos en stock.</td></tr>
+            <tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text3);">Sin productos en stock.</td></tr>
           </tbody>
         </table>
       </div>
@@ -1903,6 +1940,11 @@
      TAB 4: VENTAS
 ═══════════════════════════════════════ -->
 <div id="tab-ventas" class="section container">
+
+  <div class="tab-toolbar">
+    <div class="tab-toolbar-left"></div>
+    <div class="tab-toolbar-right"><button class="btn primary sm" onclick="openModal('modal-venta')"><i class="ti ti-plus"></i> Registrar venta</button></div>
+  </div>
 
   <div class="grid-4 mb-6" id="ventas-kpis">
     <div class="metric">
@@ -3402,6 +3444,7 @@ function estadoVerificacionTN(p) {
   const v = getVerificacionTN(p.producto);
   if (!v) return 'pendiente';
   if (v.stock !== p.disponible || v.precio !== p.precioVenta) return 'cambio';
+  if (v.talles && p.talles.some(t => (v.talles[t.talle] || 0) !== Math.max(0, t.disponible))) return 'cambio';
   return 'ok';
 }
 
@@ -3423,7 +3466,8 @@ function toggleVerificacionTN(productoEncoded, event) {
     DATA.verificacionesTiendanube[producto] = {
       fecha: new Date().toISOString(),
       stock: p.disponible,
-      precio: p.precioVenta
+      precio: p.precioVenta,
+      talles: Object.fromEntries(p.talles.map(t => [t.talle, Math.max(0, t.disponible)]))
     };
   }
   save();
@@ -3883,6 +3927,41 @@ document.querySelectorAll('.overlay').forEach(o => {
 // ═══════════════════════════
 // TABS
 // ═══════════════════════════
+function abrirStockTalles(productoEncoded, event) {
+  if (event) { event.stopPropagation(); event.preventDefault(); }
+  const producto = decodeURIComponent(productoEncoded);
+  const p = buildStockPorProducto()[producto];
+  if (!p) return;
+  const v = getVerificacionTN(producto);
+  const filas = p.talles.map(t => {
+    const app = Math.max(0, t.disponible);
+    const tn = v && v.talles ? (v.talles[t.talle] || 0) : null;
+    const ok = tn !== null && tn === app;
+    return `<tr><th scope="row" style="text-align:left; padding:10px 12px;">${t.talle}</th>
+      <td style="text-align:center; padding:10px 12px;">${app}</td>
+      <td style="text-align:center; padding:10px 12px;">${tn === null ? '—' : tn}</td>
+      <td style="text-align:center; padding:10px 12px; font-size:12px; font-weight:800; color:${ok ? 'var(--green)' : 'var(--orange)'};">${ok ? 'OK' : 'REVISAR'}</td></tr>`;
+  }).join('');
+  const old = document.getElementById('costo-detalle-overlay');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'costo-detalle-overlay';
+  el.innerHTML = `<div class="cd-box" role="dialog" aria-modal="true" style="max-width:440px;">
+    <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:12px;">
+      <div><div style="font-size:11px; letter-spacing:1.5px; color:var(--text3);">STOCK POR TALLE</div>
+      <div style="font-weight:800; font-size:17px; margin-top:4px; line-height:1.3;">${p.producto}</div></div>
+      <button class="btn" onclick="document.getElementById('costo-detalle-overlay').remove()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <table class="tabla-talles" style="width:100%; border-collapse:collapse; margin-bottom:12px;">
+      <thead><tr style="font-size:11px; color:var(--text3); letter-spacing:1px;"><th style="text-align:left; padding:8px 12px;">TALLE</th><th>APP</th><th>TIENDA</th><th>ESTADO</th></tr></thead>
+      <tbody>${filas}</tbody>
+    </table>
+    <div style="font-size:12px; color:var(--text3); line-height:1.4;">Para vender, registrá la venta en VENTAS. Para sumar stock, cargá un pedido en PEDIDOS.</div>
+  </div>`;
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  document.body.appendChild(el);
+}
+
 function abrirDetalleCosto(productoEncoded, event) {
   if (event) { event.stopPropagation(); event.preventDefault(); }
   const producto = decodeURIComponent(productoEncoded);
@@ -3935,11 +4014,8 @@ function showTab(id, btn) {
 
   const title = document.getElementById('main-title');
   if (title) {
-    const icon = btn.querySelector('i');
     const label = btn.querySelector('span');
-    if (icon && label) {
-      title.innerHTML = `<i class="${icon.className}"></i> ${label.textContent}`;
-    }
+    if (label) title.textContent = label.textContent;
   }
 
   renderAll();
@@ -5765,7 +5841,7 @@ async function renderStock() {
   const grid = document.getElementById('stock-grid');
   const tableWrap = document.getElementById('stock-table-wrap');
   const tbody = document.getElementById('stock-tbody');
-  const mode = viewState.stock;
+  const mode = 'lista';
 
   // poblar el select de talles con los talles que realmente existen en stock (de menor a mayor)
   const talleSelect = document.getElementById('stock-talle-filter');
@@ -5803,7 +5879,7 @@ async function renderStock() {
   });
 
   if (items.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text3);">Sin productos que coincidan.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text3);">Sin productos que coincidan.</td></tr>';
     grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><i class="ti ti-package"></i>Sin productos que coincidan.</div>';
     tableWrap.style.display = mode === 'lista' ? '' : 'none';
     grid.style.display = mode === 'lista' ? 'none' : '';
@@ -5835,32 +5911,29 @@ async function renderStock() {
       const tnEstado = estadoVerificacionTN(p);
       const tnProductoEnc = encodeURIComponent(p.producto);
       const tnVf = getVerificacionTN(p.producto);
-      const tnFechaCorta = tnVf ? new Date(tnVf.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '';
-      const tnLabel = tnEstado === 'ok' ? 'OK · ' + tnFechaCorta : tnEstado === 'cambio' ? '! REVISAR' : 'Marcar OK';
-      const tnIcon = tnEstado === 'ok' ? 'ti-square-check' : tnEstado === 'cambio' ? 'ti-alert-circle' : 'ti-square';
-      const tnV = getVerificacionTN(p.producto);
+      const tnFecha = tnVf ? new Date(tnVf.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
       const tnTitle = tnEstado === 'ok'
-        ? `Verificado el ${tnV ? new Date(tnV.fecha).toLocaleDateString('es-AR') : ''}. Click para desmarcar.`
-        : tnEstado === 'cambio'
-        ? `Lo habías verificado, pero el stock o precio cambió desde entonces. Click para re-verificar.`
-        : 'Click cuando confirmes que Tiendanube ya tiene este producto con este stock y precio.';
+        ? 'Control hecho. Tocá para marcar que hay que revisar.'
+        : 'Hay que revisar. Tocá cuando Tiendanube ya tenga este stock y precio.';
+      const ctrlOk = tnEstado === 'ok';
+      const ctrlIcon = ctrlOk ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>'
+                              : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M12 4v10M12 19.5v.5"/></svg>';
       return `
-        <tr class="stock-row" data-key="${repKey}" style="cursor:pointer;">
-          <td class="font-bold"><span class="badge ${catColor}" style="margin-right:6px;">${p.categoria}</span>${p.producto}</td>
-          <td style="display:flex; flex-wrap:wrap; gap:4px;">${chipsTalles(p)}</td>
-          <td class="num"><span class="stock-circle" title="Ver stock por talle">${qty}</span></td>
-          <td class="num"><button type="button" class="costo-btn" title="Ver de dónde sale el costo" onclick="abrirDetalleCosto('${tnProductoEnc}', event)">${fmtMoney(p.costoUnit)}</button>${p.costoVaria ? '<div class="costo-prom">promedio</div>' : ''}</td>
-          <td class="num">${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.precioVenta)}</td>
-          <td class="num" style="vertical-align:middle;">
-            <div>${promoTn ? fmtMoney(promoTn) : '—'}</div>
-            <button type="button" class="tn-check-btn tn-${tnEstado}" title="${tnTitle}" onclick="toggleVerificacionTN('${tnProductoEnc}', event)">
-              <i class="ti ${tnIcon}"></i> ${tnLabel}
+        <tr class="stock-row">
+          <td class="font-bold stock-name" data-key="${repKey}" style="cursor:pointer;">${p.producto}</td>
+          <td class="num" data-label="STOCK"><button type="button" class="stock-circle" title="Ver stock por talle" onclick="abrirStockTalles('${tnProductoEnc}', event)">${qty}</button></td>
+          <td class="num" data-label="COSTO"><div class="cell-stack"><button type="button" class="costo-btn" title="Ver de dónde sale el costo" onclick="abrirDetalleCosto('${tnProductoEnc}', event)">${fmtMoney(p.costoUnit)}</button>${p.costoVaria ? '<span class="costo-prom">promedio</span>' : ''}</div></td>
+          <td class="num" data-label="PRECIO VENTA"><div class="cell-stack"><strong>${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.precioVenta)}</strong><span class="costo-prom">transferencia</span></div></td>
+          <td class="num" data-label="TIENDA NUBE" style="color:var(--text2);">${promoTn ? fmtMoney(promoTn) : '—'}</td>
+          <td data-label="CONTROL">
+            <button type="button" class="ctrl-btn ${ctrlOk ? 'ctrl-ok' : 'ctrl-rev'}" aria-pressed="${ctrlOk}" title="${tnTitle}" onclick="toggleVerificacionTN('${tnProductoEnc}', event)">
+              <span class="ctrl-box">${ctrlIcon}</span>
+              <span class="ctrl-txt"><b>${ctrlOk ? 'OK' : 'REVISAR'}</b><small>${tnFecha}</small></span>
             </button>
           </td>
-          <td class="num" style="color:var(--green);">${fmtMoney(Math.max(0,p.ganPot))}</td>
         </tr>`;
     }).join('');
-    document.getElementById('stock-tbody').querySelectorAll('.stock-row').forEach(el => {
+    document.getElementById('stock-tbody').querySelectorAll('.stock-name').forEach(el => {
       el.addEventListener('click', () => openProductoDetail(el.dataset.key));
     });
   } else {
