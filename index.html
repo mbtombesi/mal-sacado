@@ -1449,6 +1449,8 @@
   .ctrl-btn .ctrl-txt small { color:var(--text2); font-size:11px; }
   .tabla-talles th, .tabla-talles td { border-bottom:1px solid var(--border); text-align:center; padding:10px 12px; }
   .tabla-talles th:first-child { text-align:left; }
+  #encargues-filter-controls { display:flex; flex-wrap:wrap; height:auto; gap:4px; }
+  #encargues-filter-controls .view-btn { white-space:nowrap; width:auto; height:auto; padding:7px 12px; }
   .ctrl-ok { color:var(--green); } .ctrl-rev { color:var(--orange); }
   @media (max-width:760px) {
     .main-topbar { padding:12px 14px; }
@@ -1473,7 +1475,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.24 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.25 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -2429,8 +2431,10 @@
       <input type="text" class="form-input" id="enc-telefono" placeholder="Ej: 291 5xx-xxxx">
     </div>
 
+    <div id="enc-draft"></div>
+
     <div class="form-row">
-      <label class="form-label">Producto</label>
+      <label class="form-label" id="enc-producto-label">Producto</label>
       <div class="autocomplete-wrap">
         <input type="text" class="form-input" id="enc-producto" placeholder="Ej: Camiseta River Suplente 2024" autocomplete="off"
           oninput="acFilter('enc-producto','ac-enc-producto',getProductos)"
@@ -2481,6 +2485,10 @@
       <div class="hint" style="margin-top:5px;" id="enc-precio-hint">Precio sugerido para cuando quede en stock.</div>
     </div>
 
+    <div class="form-row">
+      <button type="button" class="btn sm" onclick="agregarItemEncargue()" style="width:100%; justify-content:center; border-style:dashed;"><i class="ti ti-plus"></i> Agregar otro producto a este encargue</button>
+    </div>
+
     <div class="form-grid-2">
       <div class="form-row">
         <label class="form-label">Fecha del pedido</label>
@@ -2489,6 +2497,65 @@
       <div class="form-row">
         <label class="form-label">Llegada estimada <span style="text-transform:none; letter-spacing:0; color:var(--text3);">(opcional)</span></label>
         <input type="date" class="form-input" id="enc-fecha-estimada">
+      </div>
+    </div>
+
+    <div id="enc-envio-block" style="display:none;">
+      <div class="form-row">
+        <label class="form-label">Envío</label>
+        <select class="form-select" id="enc-envio-tipo" onchange="setEncargueEnvio()">
+          <option value="">Sin definir todavía</option>
+          <option value="bahia">Envío Bahía Blanca</option>
+          <option value="correo">Correo Argentino</option>
+        </select>
+      </div>
+      <div id="enc-envio-bahia" style="display:none;">
+        <div class="form-row">
+          <label class="form-label">Dirección en Bahía Blanca</label>
+          <input type="text" class="form-input" id="enc-bb-direccion" placeholder="Calle, altura, piso/depto y entre qué calles">
+        </div>
+      </div>
+      <div id="enc-envio-correo" style="display:none;">
+        <div class="hint" style="margin-bottom:8px; font-weight:600;">DATOS DEL CLIENTE</div>
+        <div class="form-row">
+          <label class="form-label">Nombre y apellido</label>
+          <input type="text" class="form-input" id="enc-co-nombre">
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label class="form-label">Provincia</label>
+            <input type="text" class="form-input" id="enc-co-provincia">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Localidad</label>
+            <input type="text" class="form-input" id="enc-co-localidad">
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Dirección <span style="text-transform:none; letter-spacing:0; color:var(--text3);">(calle, altura, piso y depto, y entre qué calles)</span></label>
+          <input type="text" class="form-input" id="enc-co-direccion">
+        </div>
+        <div class="form-row">
+          <label class="form-label">¿Domicilio o sucursal de correo?</label>
+          <select class="form-select" id="enc-co-entrega">
+            <option value="Domicilio">Domicilio</option>
+            <option value="Sucursal de correo">Sucursal de correo</option>
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label class="form-label">Código postal</label>
+            <input type="text" class="form-input" id="enc-co-cp" inputmode="numeric">
+          </div>
+          <div class="form-row">
+            <label class="form-label">DNI</label>
+            <input type="text" class="form-input" id="enc-co-dni" inputmode="numeric">
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Email</label>
+          <input type="email" class="form-input" id="enc-co-email">
+        </div>
       </div>
     </div>
 
@@ -4273,9 +4340,105 @@ function setEncargueTipo(tipo) {
   quienInput.onfocus = () => acFilter('enc-quien','ac-enc-quien', tipo === 'proveedor' ? getProveedores : getClientes);
   document.getElementById('enc-costo-row').style.display = tipo === 'proveedor' ? 'block' : 'none';
   document.getElementById('enc-telefono-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-envio-block').style.display = tipo === 'cliente' ? 'block' : 'none';
   document.getElementById('enc-precio-hint').textContent = tipo === 'proveedor'
     ? 'Precio sugerido para cuando quede en stock.'
     : 'Precio ya acordado con el cliente.';
+}
+
+// ── Varios productos por encargue + datos de envío ──
+let encDraft = [];
+
+function encItems(e) {
+  if (e.items && e.items.length) return e.items;
+  return [{ producto: e.producto, categoria: e.categoria, talle: e.talle, cantidad: e.cantidad, costoUnit: e.costoUnit || 0, precioVenta: e.precioVenta || 0 }];
+}
+
+function leerItemEncargue() {
+  const producto = document.getElementById('enc-producto').value.trim();
+  if (!producto) return null;
+  return {
+    producto,
+    categoria: document.getElementById('enc-categoria').value,
+    talle: document.getElementById('enc-talle').value.trim() || 'Único',
+    cantidad: parseInt(document.getElementById('enc-cantidad').value) || 0,
+    costoUnit: parseFloat(document.getElementById('enc-costo').value) || 0,
+    precioVenta: parseFloat(document.getElementById('enc-precio').value) || 0
+  };
+}
+
+function limpiarItemEncargue() {
+  ['enc-producto','enc-talle','enc-costo','enc-precio'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('enc-cantidad').value = 1;
+  document.getElementById('enc-categoria').value = 'camiseta';
+}
+
+function agregarItemEncargue() {
+  const it = leerItemEncargue();
+  if (!it) { alert('Completá el nombre del producto antes de agregar otro.'); return; }
+  if (it.cantidad < 1) { alert('La cantidad tiene que ser al menos 1.'); return; }
+  encDraft.push(it);
+  limpiarItemEncargue();
+  renderEncDraft();
+  document.getElementById('enc-producto').focus();
+}
+
+function quitarItemEncargue(i) {
+  encDraft.splice(i, 1);
+  renderEncDraft();
+}
+
+function renderEncDraft() {
+  const el = document.getElementById('enc-draft');
+  if (!el) return;
+  if (!encDraft.length) { el.innerHTML = ''; document.getElementById('enc-producto-label').textContent = 'Producto'; return; }
+  document.getElementById('enc-producto-label').textContent = 'Otro producto';
+  el.innerHTML = `<div style="border:1px dashed var(--border2); border-radius:10px; padding:10px 12px; margin-bottom:14px;">
+    <div class="hint" style="margin-bottom:6px;">Productos de este encargue:</div>
+    ${encDraft.map((it, i) => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; padding:4px 0;">
+      <span>${it.producto} <span style="color:var(--text3);">— Talle ${it.talle} × ${it.cantidad}${it.precioVenta ? ' · ' + fmtMoney(it.precioVenta) : ''}</span></span>
+      <button type="button" class="btn-icon" onclick="quitarItemEncargue(${i})" title="Quitar"><i class="ti ti-x"></i></button>
+    </div>`).join('')}
+  </div>`;
+}
+
+function setEncargueEnvio() {
+  const t = document.getElementById('enc-envio-tipo').value;
+  document.getElementById('enc-envio-bahia').style.display = t === 'bahia' ? 'block' : 'none';
+  document.getElementById('enc-envio-correo').style.display = t === 'correo' ? 'block' : 'none';
+}
+
+const ENC_ENVIO_CAMPOS = { 'enc-co-nombre':'nombre', 'enc-co-provincia':'provincia', 'enc-co-localidad':'localidad', 'enc-co-direccion':'direccion', 'enc-co-cp':'cp', 'enc-co-dni':'dni', 'enc-co-email':'email' };
+
+function leerEnvioEncargue() {
+  const t = document.getElementById('enc-envio-tipo').value;
+  if (t === 'bahia') return { tipo: 'bahia', direccion: document.getElementById('enc-bb-direccion').value.trim() };
+  if (t === 'correo') {
+    const o = { tipo: 'correo', entrega: document.getElementById('enc-co-entrega').value };
+    Object.entries(ENC_ENVIO_CAMPOS).forEach(([id, k]) => { o[k] = document.getElementById(id).value.trim(); });
+    return o;
+  }
+  return null;
+}
+
+function cargarEnvioEncargue(env) {
+  document.getElementById('enc-envio-tipo').value = env ? env.tipo : '';
+  document.getElementById('enc-bb-direccion').value = env && env.tipo === 'bahia' ? (env.direccion || '') : '';
+  Object.entries(ENC_ENVIO_CAMPOS).forEach(([id, k]) => { document.getElementById(id).value = env && env.tipo === 'correo' ? (env[k] || '') : ''; });
+  document.getElementById('enc-co-entrega').value = env && env.tipo === 'correo' && env.entrega ? env.entrega : 'Domicilio';
+  setEncargueEnvio();
+}
+
+function copiarDatosEnvio(id) {
+  const e = DATA.encargues.find(x => String(x.id) === String(id));
+  if (!e || !e.envio) return;
+  const v = e.envio;
+  const txt = v.tipo === 'correo'
+    ? `DATOS DEL CLIENTE\nNombre y Apellido: ${v.nombre}\nProvincia: ${v.provincia}\nLocalidad: ${v.localidad}\nDirección (${v.entrega}): ${v.direccion}\nCódigo Postal: ${v.cp}\nEmail: ${v.email}\nDNI: ${v.dni}`
+    : `Envío Bahía Blanca\nCliente: ${e.quien}\nDirección: ${v.direccion}`;
+  const ok = () => alert('Datos copiados.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => prompt('Copiá los datos:', txt));
+  else prompt('Copiá los datos:', txt);
 }
 
 function getClientes() {
@@ -4294,6 +4457,9 @@ function resetModalEncargue() {
   document.getElementById('enc-categoria').value = 'camiseta';
   document.getElementById('enc-fecha-pedido').value = today();
   document.getElementById('enc-fecha-estimada').value = '';
+  encDraft = [];
+  renderEncDraft();
+  cargarEnvioEncargue(null);
   setEncargueTipo('proveedor');
 }
 
@@ -4307,12 +4473,17 @@ function editarEncargue(id) {
   setEncargueTipo(e.tipo);
   document.getElementById('enc-quien').value = e.quien || '';
   document.getElementById('enc-telefono').value = e.telefono || '';
-  document.getElementById('enc-producto').value = e.producto || '';
-  document.getElementById('enc-categoria').value = e.categoria || 'camiseta';
-  document.getElementById('enc-talle').value = e.talle || '';
-  document.getElementById('enc-cantidad').value = e.cantidad || 1;
-  document.getElementById('enc-costo').value = e.costoUnit || '';
-  document.getElementById('enc-precio').value = e.precioVenta || '';
+  const itemsEd = encItems(e).map(i => ({ ...i }));
+  const ultimo = itemsEd.pop();
+  encDraft = itemsEd;
+  renderEncDraft();
+  document.getElementById('enc-producto').value = ultimo.producto || '';
+  document.getElementById('enc-categoria').value = ultimo.categoria || 'camiseta';
+  document.getElementById('enc-talle').value = ultimo.talle || '';
+  document.getElementById('enc-cantidad').value = ultimo.cantidad || 1;
+  document.getElementById('enc-costo').value = ultimo.costoUnit || '';
+  document.getElementById('enc-precio').value = ultimo.precioVenta || '';
+  cargarEnvioEncargue(e.envio || null);
   document.getElementById('enc-fecha-pedido').value = e.fechaPedido || today();
   document.getElementById('enc-fecha-estimada').value = e.fechaEstimada || '';
   document.getElementById('enc-notas').value = e.notas || '';
@@ -4323,31 +4494,46 @@ function guardarEncargue() {
   const tipo = document.getElementById('enc-tipo').value;
   const quien = document.getElementById('enc-quien').value.trim();
   const telefono = document.getElementById('enc-telefono').value.trim();
-  const producto = document.getElementById('enc-producto').value.trim();
-  const categoria = document.getElementById('enc-categoria').value;
-  const talle = document.getElementById('enc-talle').value.trim() || 'Único';
-  const cantidad = parseInt(document.getElementById('enc-cantidad').value) || 0;
-  const costoUnit = parseFloat(document.getElementById('enc-costo').value) || 0;
-  const precioVenta = parseFloat(document.getElementById('enc-precio').value) || 0;
   const fechaPedido = document.getElementById('enc-fecha-pedido').value || today();
   const fechaEstimada = document.getElementById('enc-fecha-estimada').value || '';
   const notas = document.getElementById('enc-notas').value.trim();
 
-  if (!producto) { alert('Completá el nombre del producto.'); return; }
-  if (cantidad < 1) { alert('La cantidad tiene que ser al menos 1.'); return; }
+  const items = [...encDraft];
+  const actual = leerItemEncargue();
+  if (actual) {
+    if (actual.cantidad < 1) { alert('La cantidad tiene que ser al menos 1.'); return; }
+    items.push(actual);
+  }
+  if (!items.length) { alert('Completá el nombre del producto.'); return; }
   if (!quien) { alert(tipo === 'proveedor' ? 'Completá el proveedor.' : 'Completá el nombre del cliente.'); return; }
+
+  let envio = null;
+  if (tipo === 'cliente') {
+    envio = leerEnvioEncargue();
+    if (envio && envio.tipo === 'bahia' && !envio.direccion) { alert('Completá la dirección del envío en Bahía Blanca.'); return; }
+    if (envio && envio.tipo === 'correo') {
+      const faltan = [['nombre','Nombre y apellido'],['provincia','Provincia'],['localidad','Localidad'],['direccion','Dirección'],['cp','Código postal'],['email','Email'],['dni','DNI']]
+        .filter(([k]) => !envio[k]).map(([, l]) => l);
+      if (faltan.length) { alert('Para Correo Argentino falta: ' + faltan.join(', ') + '.'); return; }
+    }
+  }
+
+  // Campos "de siempre" (primer producto) para que Inicio, Informes, etc. sigan funcionando
+  const primero = items[0];
+  const cantidadTotal = items.reduce((s, i) => s + i.cantidad, 0);
+  const resumenProducto = primero.producto + (items.length > 1 ? ` (+${items.length - 1} más)` : '');
+  const base = {
+    tipo, quien, telefono, items, envio,
+    producto: resumenProducto, categoria: primero.categoria, talle: primero.talle, cantidad: cantidadTotal,
+    costoUnit: items.length > 1 ? (items.reduce((s, i) => s + i.costoUnit * i.cantidad, 0) / (cantidadTotal || 1)) : primero.costoUnit,
+    precioVenta: primero.precioVenta, fechaPedido, fechaEstimada, notas
+  };
 
   if (editId) {
     const e = DATA.encargues.find(x => String(x.id) === String(editId));
-    if (e) {
-      Object.assign(e, { tipo, quien, telefono, producto, categoria, talle, cantidad, costoUnit, precioVenta, fechaPedido, fechaEstimada, notas });
-    }
+    if (e) Object.assign(e, base);
   } else {
-    DATA.encargues.push({
-      id: Date.now() + Math.random(),
-      tipo, quien, telefono, producto, categoria, talle, cantidad,
-      costoUnit, precioVenta, fechaPedido, fechaEstimada, notas
-    });
+    DATA.encargues.push({ id: Date.now() + Math.random(), ...base });
   }
   save();
   closeModal('modal-encargue');
@@ -4367,23 +4553,27 @@ function marcarEncargueLlegado(id) {
   const e = DATA.encargues.find(x => String(x.id) === String(id));
   if (!e) return;
   const esCliente = e.tipo === 'cliente';
-  if (!confirm(`¿Confirmás que llegó "${e.producto}" (talle ${e.talle})? Se va a sumar al Stock.`)) return;
+  const items = encItems(e);
+  const detalle = items.map(i => `${i.producto} (talle ${i.talle})`).join(', ');
+  if (!confirm(`¿Confirmás que llegó ${items.length > 1 ? 'todo' : ''} "${detalle}"? Se va a sumar al Stock.`)) return;
 
-  DATA.compras.push({
-    id: Date.now() + Math.random(),
-    proveedor: esCliente ? `Encargue de ${e.quien}` : e.quien,
-    producto: e.producto,
-    categoria: e.categoria,
-    talle: e.talle,
-    cantidad: e.cantidad,
-    costoUnit: e.costoUnit || 0,
-    costoUnitSinEnvio: e.costoUnit || 0,
-    envioPorUnidad: 0,
-    precioVenta: e.precioVenta || 0,
-    fecha: today(),
-    notas: (esCliente ? `Reservado para ${e.quien}. ` : '') + (e.notas || ''),
-    total: e.cantidad * (e.costoUnit || 0),
-    reservadoPara: esCliente ? e.quien : null
+  items.forEach(i => {
+    DATA.compras.push({
+      id: Date.now() + Math.random(),
+      proveedor: esCliente ? `Encargue de ${e.quien}` : e.quien,
+      producto: i.producto,
+      categoria: i.categoria,
+      talle: i.talle,
+      cantidad: i.cantidad,
+      costoUnit: i.costoUnit || 0,
+      costoUnitSinEnvio: i.costoUnit || 0,
+      envioPorUnidad: 0,
+      precioVenta: i.precioVenta || 0,
+      fecha: today(),
+      notas: (esCliente ? `Reservado para ${e.quien}. ` : '') + (e.notas || ''),
+      total: i.cantidad * (i.costoUnit || 0),
+      reservadoPara: esCliente ? e.quien : null
+    });
   });
 
   DATA.encargues = DATA.encargues.filter(x => x.id !== e.id);
@@ -4432,14 +4622,18 @@ function renderEncargues() {
     return `
       <div class="encargue-card tipo-${e.tipo}">
         <div class="encargue-main">
-          <div style="font-size:13px; font-weight:600; color:var(--text);">
-            ${e.producto} <span style="color:var(--text3); font-weight:400;">— Talle ${e.talle} × ${e.cantidad}</span>
-          </div>
+          ${encItems(e).map(i => `<div style="font-size:13px; font-weight:600; color:var(--text);">
+            ${i.producto} <span style="color:var(--text3); font-weight:400;">— Talle ${i.talle} × ${i.cantidad}${esCliente && i.precioVenta ? ' · ' + fmtMoney(i.precioVenta) : ''}</span>
+          </div>`).join('')}
           <div class="encargue-meta">
             <span class="badge ${esCliente ? 'accent' : 'blue'}">${esCliente ? 'Cliente' : 'Proveedor'}: ${e.quien}</span>
             ${e.telefono ? `<span style="margin-left:8px;"><i class="ti ti-phone" style="font-size:11px;"></i> ${e.telefono}</span>` : ''}
             ${e.fechaEstimada ? `<span style="margin-left:8px;">Llegada estimada: ${fmtDate(e.fechaEstimada)}${atrasado ? ' <strong style=\"color:var(--orange);\">(atrasado)</strong>' : ''}</span>` : `<span style="margin-left:8px;">Pedido el ${fmtDate(e.fechaPedido)}</span>`}
             ${e.notas ? `<div style="margin-top:3px;">${e.notas}</div>` : ''}
+            ${e.envio ? `<div style="margin-top:4px; color:var(--text2);"><i class="ti ti-truck-delivery" style="font-size:12px;"></i> ${e.envio.tipo === 'bahia'
+              ? 'Envío Bahía Blanca — ' + (e.envio.direccion || '')
+              : 'Correo Argentino — ' + (e.envio.nombre || '') + ', ' + (e.envio.localidad || '') + ' (' + (e.envio.provincia || '') + '), CP ' + (e.envio.cp || '') + ' · ' + (e.envio.entrega || '') + ' · DNI ' + (e.envio.dni || '') + ' · ' + (e.envio.email || '')}
+              <button type="button" class="btn sm" style="margin-left:6px; padding:2px 8px;" onclick="copiarDatosEnvio(${e.id})"><i class="ti ti-copy"></i> Copiar datos</button></div>` : ''}
           </div>
         </div>
         <div class="encargue-actions">
@@ -5207,7 +5401,7 @@ function renderInformes() {
 
   // Otros datos del mes
   const encargues = DATA.encargues || [];
-  const valorEncargues = encargues.reduce((s,e) => s + (e.costoUnit || 0) * e.cantidad, 0);
+  const valorEncargues = encargues.reduce((s,e) => s + encItems(e).reduce((t,i) => t + (i.costoUnit || 0) * i.cantidad, 0), 0);
   const margenPct = stats.vendido > 0 ? Math.round((stats.vendido - stats.costoTotal) / stats.vendido * 100) : 0;
   document.getElementById('inf-otros-list').innerHTML = `
     <div style="display:flex; justify-content:space-between; font-size:13px; padding:7px 0; border-bottom:1px solid var(--border);">
