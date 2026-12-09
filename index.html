@@ -1475,7 +1475,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.28 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.29 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -2480,7 +2480,7 @@
     <div class="form-grid-2">
       <div class="form-row">
         <label class="form-label">Cantidad</label>
-        <input type="number" class="form-input" id="enc-cantidad" min="1" value="1">
+        <input type="number" class="form-input" id="enc-cantidad" min="1" value="1" oninput="actualizarResumenSena()">
       </div>
       <div class="form-row" id="enc-costo-row">
         <label class="form-label">Costo unit. estimado ($)</label>
@@ -2492,6 +2492,16 @@
       <label class="form-label">Precio de venta ($)</label>
       <input type="number" class="form-input" id="enc-precio" min="0" placeholder="25000" oninput="actualizarResumenSena()">
       <div class="hint" style="margin-top:5px;" id="enc-precio-hint">Precio sugerido para cuando quede en stock.</div>
+    </div>
+
+    <div class="form-row" id="enc-desc-row" style="display:none;">
+      <label class="form-label">Descuento (%) (opcional)</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="number" class="form-input" id="enc-desc" min="0" max="100" placeholder="Ej: 5" style="max-width:140px;" oninput="actualizarResumenSena()">
+        <button type="button" class="btn sm" onclick="document.getElementById('enc-desc').value=5; actualizarResumenSena();">5%</button>
+        <button type="button" class="btn sm" onclick="document.getElementById('enc-desc').value=''; actualizarResumenSena();">Quitar</button>
+      </div>
+      <div class="hint" style="margin-top:5px;">Se aplica sobre el total del encargue (ej: 5% por llevar 2 unidades).</div>
     </div>
 
     <div class="form-row" id="enc-sena-row" style="display:none;">
@@ -4401,6 +4411,7 @@ function setEncargueTipo(tipo) {
   document.getElementById('enc-telefono-row').style.display = tipo === 'cliente' ? 'block' : 'none';
   document.getElementById('enc-envio-block').style.display = tipo === 'cliente' ? 'block' : 'none';
   document.getElementById('enc-sena-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-desc-row').style.display = tipo === 'cliente' ? 'block' : 'none';
   actualizarResumenSena();
   document.getElementById('enc-precio-hint').textContent = tipo === 'proveedor'
     ? 'Precio sugerido para cuando quede en stock.'
@@ -4415,22 +4426,26 @@ function encItems(e) {
   return [{ producto: e.producto, categoria: e.categoria, talle: e.talle, cantidad: e.cantidad, costoUnit: e.costoUnit || 0, precioVenta: e.precioVenta || 0 }];
 }
 
-function encTotalVenta(e) {
-  return encItems(e).reduce((t, i) => t + (i.precioVenta || 0) * (i.cantidad || 0), 0);
+function encTotales(items, descuentoPct, sena) {
+  const sub = items.reduce((t, i) => t + (i.precioVenta || 0) * (i.cantidad || 0), 0);
+  const pct = Math.min(Math.max(parseFloat(descuentoPct) || 0, 0), 100);
+  const desc = Math.round(sub * pct / 100);
+  const total = sub - desc;
+  return { sub, pct, desc, total, sena: sena || 0, falta: Math.max(total - (sena || 0), 0) };
 }
 
 function actualizarResumenSena() {
   const el = document.getElementById('enc-sena-resumen');
   if (!el) return;
   const sena = parseFloat(document.getElementById('enc-sena').value) || 0;
-  if (!sena) { el.textContent = 'Si el cliente dejó seña, cargala y te calculo lo que le falta pagar.'; return; }
+  const pct = parseFloat(document.getElementById('enc-desc').value) || 0;
   const items = [...encDraft];
   const actual = leerItemEncargue();
   if (actual) items.push(actual);
-  const total = items.reduce((t, i) => t + (i.precioVenta || 0) * (i.cantidad || 0), 0);
-  el.innerHTML = total
-    ? `Total ${fmtMoney(total)} − seña ${fmtMoney(sena)} = <strong>le falta pagar ${fmtMoney(total - sena)}</strong>`
-    : 'Completá el precio de venta para calcular lo que falta pagar.';
+  const t = encTotales(items, pct, sena);
+  if (!sena && !pct) { el.textContent = 'Si el cliente dejó seña, cargala y te calculo lo que le falta pagar.'; return; }
+  if (!t.sub) { el.textContent = 'Completá el precio de venta para calcular lo que falta pagar.'; return; }
+  el.innerHTML = `Subtotal ${fmtMoney(t.sub)}` + (t.pct ? ` − descuento ${t.pct}% (${fmtMoney(t.desc)}) = total <strong>${fmtMoney(t.total)}</strong>` : '') + (sena ? ` − seña ${fmtMoney(sena)} = <strong>le falta pagar ${fmtMoney(t.falta)}</strong>` : '');
 }
 
 function leerItemEncargue() {
@@ -4545,7 +4560,7 @@ function getClientes() {
 }
 
 function resetModalEncargue() {
-  ['enc-quien','enc-telefono','enc-producto','enc-talle','enc-costo','enc-precio','enc-notas','enc-sena'].forEach(id => {
+  ['enc-quien','enc-telefono','enc-producto','enc-talle','enc-costo','enc-precio','enc-notas','enc-sena','enc-desc'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -4587,6 +4602,7 @@ function editarEncargue(id) {
   document.getElementById('enc-fecha-estimada').value = e.fechaEstimada || '';
   document.getElementById('enc-notas').value = e.notas || '';
   document.getElementById('enc-sena').value = e.sena || '';
+  document.getElementById('enc-desc').value = e.descuento || '';
   actualizarResumenSena();
 }
 
@@ -4626,6 +4642,7 @@ function guardarEncargue() {
   const base = {
     tipo, quien, telefono, items, envio,
     sena: tipo === 'cliente' ? (parseFloat(document.getElementById('enc-sena').value) || 0) : 0,
+    descuento: tipo === 'cliente' ? (Math.min(Math.max(parseFloat(document.getElementById('enc-desc').value) || 0, 0), 100)) : 0,
     producto: resumenProducto, categoria: primero.categoria, talle: primero.talle, cantidad: cantidadTotal,
     costoUnit: items.length > 1 ? (items.reduce((s, i) => s + i.costoUnit * i.cantidad, 0) / (cantidadTotal || 1)) : primero.costoUnit,
     precioVenta: primero.precioVenta, fechaPedido, fechaEstimada, notas
@@ -4738,8 +4755,8 @@ function renderEncargues() {
     const hoy = today();
     const llego = e.estado === 'llego';
     const atrasado = !llego && e.fechaEstimada && e.fechaEstimada < hoy;
-    const totalVenta = encTotalVenta(e);
-    const senaHtml = (esCliente && e.sena) ? `<div style="margin-top:4px; font-size:13px; color:var(--text2);"><i class="ti ti-cash" style="font-size:12px;"></i> Total ${fmtMoney(totalVenta)} · Seña ${fmtMoney(e.sena)} · <strong style="color:var(--accent);">Falta pagar ${fmtMoney(Math.max(totalVenta - e.sena, 0))}</strong></div>` : '';
+    const tt = encTotales(encItems(e), e.descuento, e.sena);
+    const senaHtml = (esCliente && (e.sena || e.descuento)) ? `<div style="margin-top:4px; font-size:13px; color:var(--text2);"><i class="ti ti-cash" style="font-size:12px;"></i> ${e.descuento ? `Subtotal ${fmtMoney(tt.sub)} · Desc. ${tt.pct}% (−${fmtMoney(tt.desc)}) · ` : ''}Total ${fmtMoney(tt.total)}${e.sena ? ` · Seña ${fmtMoney(e.sena)} · <strong style="color:var(--accent);">Falta pagar ${fmtMoney(tt.falta)}</strong>` : ''}</div>` : '';
     return `
       <div class="encargue-card tipo-${e.tipo}">
         <div class="encargue-main">
