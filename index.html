@@ -1475,7 +1475,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.25 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.26 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1924,6 +1924,7 @@
       </div>
     </div>
     <div class="tab-toolbar-right">
+      <button class="btn sm" onclick="copiarPlantillaCorreo()" title="Copia el mensaje con los datos que le pedís al cliente para el envío por Correo Argentino"><i class="ti ti-copy"></i> Datos Correo Argentino</button>
       <button class="btn primary sm" onclick="openModal('modal-encargue')"><i class="ti ti-plus"></i> Nuevo encargue</button>
     </div>
   </div>
@@ -2555,6 +2556,10 @@
         <div class="form-row">
           <label class="form-label">Email</label>
           <input type="email" class="form-input" id="enc-co-email">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Contacto <span style="text-transform:none; letter-spacing:0; color:var(--text3);">(teléfono / WhatsApp)</span></label>
+          <input type="text" class="form-input" id="enc-co-contacto" inputmode="tel">
         </div>
       </div>
     </div>
@@ -4408,7 +4413,7 @@ function setEncargueEnvio() {
   document.getElementById('enc-envio-correo').style.display = t === 'correo' ? 'block' : 'none';
 }
 
-const ENC_ENVIO_CAMPOS = { 'enc-co-nombre':'nombre', 'enc-co-provincia':'provincia', 'enc-co-localidad':'localidad', 'enc-co-direccion':'direccion', 'enc-co-cp':'cp', 'enc-co-dni':'dni', 'enc-co-email':'email' };
+const ENC_ENVIO_CAMPOS = { 'enc-co-nombre':'nombre', 'enc-co-provincia':'provincia', 'enc-co-localidad':'localidad', 'enc-co-direccion':'direccion', 'enc-co-cp':'cp', 'enc-co-dni':'dni', 'enc-co-email':'email', 'enc-co-contacto':'contacto' };
 
 function leerEnvioEncargue() {
   const t = document.getElementById('enc-envio-tipo').value;
@@ -4429,12 +4434,30 @@ function cargarEnvioEncargue(env) {
   setEncargueEnvio();
 }
 
+// Mensaje en blanco para pegarle al cliente en el chat y que complete sus datos.
+function copiarPlantillaCorreo() {
+  const txt = [
+    'DATOS DEL CLIENTE',
+    'Nombre y Apellido:',
+    'Provincia:',
+    'Localidad:',
+    'Dirección (calle, altura, piso y depto, y entre que calles) ACLARAR SI ES DOMICILIO O SUCURSAL DE CORREO:',
+    'Código Postal:',
+    'Email:',
+    'Contacto:',
+    'DNI:'
+  ].join('\n');
+  const ok = () => alert('Mensaje copiado. Pegalo en el chat del cliente.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => prompt('Copiá el mensaje:', txt));
+  else prompt('Copiá el mensaje:', txt);
+}
+
 function copiarDatosEnvio(id) {
   const e = DATA.encargues.find(x => String(x.id) === String(id));
   if (!e || !e.envio) return;
   const v = e.envio;
   const txt = v.tipo === 'correo'
-    ? `DATOS DEL CLIENTE\nNombre y Apellido: ${v.nombre}\nProvincia: ${v.provincia}\nLocalidad: ${v.localidad}\nDirección (${v.entrega}): ${v.direccion}\nCódigo Postal: ${v.cp}\nEmail: ${v.email}\nDNI: ${v.dni}`
+    ? `DATOS DEL CLIENTE\nNombre y Apellido: ${v.nombre}\nProvincia: ${v.provincia}\nLocalidad: ${v.localidad}\nDirección (${v.entrega}): ${v.direccion}\nCódigo Postal: ${v.cp}\nEmail: ${v.email}\nContacto: ${v.contacto || ''}\nDNI: ${v.dni}`
     : `Envío Bahía Blanca\nCliente: ${e.quien}\nDirección: ${v.direccion}`;
   const ok = () => alert('Datos copiados.');
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => prompt('Copiá los datos:', txt));
@@ -4632,7 +4655,7 @@ function renderEncargues() {
             ${e.notas ? `<div style="margin-top:3px;">${e.notas}</div>` : ''}
             ${e.envio ? `<div style="margin-top:4px; color:var(--text2);"><i class="ti ti-truck-delivery" style="font-size:12px;"></i> ${e.envio.tipo === 'bahia'
               ? 'Envío Bahía Blanca — ' + (e.envio.direccion || '')
-              : 'Correo Argentino — ' + (e.envio.nombre || '') + ', ' + (e.envio.localidad || '') + ' (' + (e.envio.provincia || '') + '), CP ' + (e.envio.cp || '') + ' · ' + (e.envio.entrega || '') + ' · DNI ' + (e.envio.dni || '') + ' · ' + (e.envio.email || '')}
+              : 'Correo Argentino — ' + (e.envio.nombre || '') + ', ' + (e.envio.localidad || '') + ' (' + (e.envio.provincia || '') + '), CP ' + (e.envio.cp || '') + ' · ' + (e.envio.entrega || '') + ' · DNI ' + (e.envio.dni || '') + ' · ' + (e.envio.email || '') + (e.envio.contacto ? ' · Tel. ' + e.envio.contacto : '')}
               <button type="button" class="btn sm" style="margin-left:6px; padding:2px 8px;" onclick="copiarDatosEnvio(${e.id})"><i class="ti ti-copy"></i> Copiar datos</button></div>` : ''}
           </div>
         </div>
