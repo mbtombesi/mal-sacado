@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.33 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.34 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -3480,6 +3480,8 @@ function buildStockMap() {
         precioVenta: c.precioVenta,
         totalComprado: 0,
         disponible: 0,
+        vendido: 0,
+        ajuste: 0,
         compraIds: [],
         fechaPrimeraCompra: c.fecha,
       };
@@ -3510,7 +3512,7 @@ function buildStockMap() {
       const tal = norm(v.talle || String(k || '').split('__')[1]);
       k = Object.keys(map).find(x => norm(map[x].producto) === prod && norm(map[x].talle) === tal);
     }
-    if (k && map[k]) map[k].disponible -= v.cantidad;
+    if (k && map[k]) { map[k].disponible -= v.cantidad; map[k].vendido += v.cantidad; }
     else sinAsociar.push(v);
   });
   _ventasSinStock = sinAsociar;
@@ -3518,7 +3520,7 @@ function buildStockMap() {
   (DATA.ajustesStock || []).forEach(a => {
     let k = a.stockKey;
     if (!map[k]) k = Object.keys(map).find(x => norm(map[x].producto) === norm(a.producto) && norm(map[x].talle) === norm(a.talle));
-    if (k && map[k]) map[k].disponible += a.delta;
+    if (k && map[k]) { map[k].disponible += a.delta; map[k].ajuste += a.delta; }
   });
   return map;
 }
@@ -4128,8 +4130,11 @@ function abrirStockTalles(productoEncoded, event, editar) {
          <button class="btn" onclick="abrirStockTalles('${productoEncoded}')">Cancelar</button>
          <button class="btn primary" onclick="guardarAjusteStock('${productoEncoded}')"><i class="ti ti-device-floppy"></i> Guardar corrección</button>
        </div>`
-    : `<div style="font-size:12px; color:var(--text3); line-height:1.4; margin-bottom:10px;">Para vender, registrá la venta en VENTAS. Para sumar stock, cargá un pedido en PEDIDOS. Si las cantidades no coinciden con lo que tenés, corregilas acá.</div>
-       <button class="btn sm" onclick="abrirStockTalles('${productoEncoded}', null, true)"><i class="ti ti-adjustments"></i> Corregir cantidades</button>${histHtml}`;
+    : `<div style="font-size:12px; color:var(--text3); line-height:1.4; margin-bottom:10px;">Para vender, registrá la venta en VENTAS. Para sumar stock, cargá un pedido en PEDIDOS. Si no coinciden, mirá el origen para corregir el pedido, o ajustá la cantidad acá.</div>
+       <div style="display:flex; gap:8px; flex-wrap:wrap;">
+         <button class="btn sm" onclick="abrirDetalleCosto('${productoEncoded}')"><i class="ti ti-route"></i> Ver origen (proveedor y pedido)</button>
+         <button class="btn sm" onclick="abrirStockTalles('${productoEncoded}', null, true)"><i class="ti ti-adjustments"></i> Corregir cantidades</button>
+       </div>${histHtml}`;
   const old = document.getElementById('costo-detalle-overlay');
   if (old) old.remove();
   const el = document.createElement('div');
@@ -4183,25 +4188,52 @@ function abrirDetalleCosto(productoEncoded, event) {
   const producto = decodeURIComponent(productoEncoded);
   const p = buildStockPorProducto()[producto];
   if (!p) return;
-  const compras = DATA.compras.filter(c => c.producto === producto).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
-  const filas = compras.map(c => `
-    <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; gap:12px; font-size:13px; margin-bottom:8px;">
-      <span>${fmtDate(c.fecha)} · ${c.proveedor || ''}<br><span style="color:var(--text3);">${c.cantidad} u. (${c.talle}) a ${fmtMoney(c.costoUnit)} c/u con envío</span></span>
-      <strong style="white-space:nowrap;">${fmtMoney(c.costoUnit * c.cantidad)}</strong>
-    </div>`).join('');
+  const compras = DATA.compras.filter(c => c.producto === producto)
+    .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0) || compararTalles(a.talle, b.talle));
+  const filasTalle = p.talles.map(t => `<tr>
+      <th scope="row" style="text-align:left; padding:6px 8px;">${t.talle}</th>
+      <td style="text-align:center;">${t.totalComprado}</td>
+      <td style="text-align:center;">${t.vendido || 0}</td>
+      <td style="text-align:center;">${t.ajuste ? (t.ajuste > 0 ? '+' : '') + t.ajuste : '—'}</td>
+      <td style="text-align:center; font-weight:800; color:var(--accent);">${t.disponible}</td></tr>`).join('');
+  const filas = compras.map(c => {
+    const envioU = c.envioPorUnidad || 0;
+    const sinEnvio = c.costoUnitSinEnvio != null ? c.costoUnitSinEnvio : (c.costoUnit - envioU);
+    const num = c.pedidoNumero;
+    return `
+    <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+        <div>
+          <strong>${c.proveedor || 'Sin proveedor'}</strong>
+          <div style="color:var(--text3); font-size:12px; margin-top:2px;">${fmtDate(c.fecha)}${num ? ' · Pedido ' + fmtPedidoNumero(num) : ''}</div>
+        </div>
+        <strong style="white-space:nowrap;">${c.cantidad} u. · Talle ${c.talle}</strong>
+      </div>
+      <div style="color:var(--text2); font-size:12px; margin-top:6px; line-height:1.5;">
+        Camiseta ${fmtMoney(sinEnvio)} + envío ${fmtMoney(envioU)} = <strong style="color:var(--text);">${fmtMoney(c.costoUnit)}</strong> c/u<br>
+        Pagaste ${fmtMoney(sinEnvio * c.cantidad)} + ${fmtMoney(envioU * c.cantidad)} de envío = <strong style="color:var(--text);">${fmtMoney(c.costoUnit * c.cantidad)}</strong>
+      </div>
+      ${num ? `<button type="button" class="btn sm" style="margin-top:8px;" onclick="document.getElementById('costo-detalle-overlay').remove(); abrirPedido(${num})"><i class="ti ti-pencil"></i> Ver / editar este pedido</button>` : ''}
+    </div>`;
+  }).join('');
   const old = document.getElementById('costo-detalle-overlay');
   if (old) old.remove();
   const el = document.createElement('div');
   el.id = 'costo-detalle-overlay';
-  el.innerHTML = `<div class="cd-box" role="dialog" aria-modal="true">
+  el.innerHTML = `<div class="cd-box" role="dialog" aria-modal="true" style="max-height:88vh; overflow:auto;">
     <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:10px;">
-      <div><div style="font-size:11px; letter-spacing:1.5px; color:var(--text3);">DE DÓNDE SALE EL COSTO</div>
+      <div><div style="font-size:11px; letter-spacing:1.5px; color:var(--text3);">ORIGEN DEL STOCK Y COSTO</div>
       <div style="font-weight:700; margin-top:4px;">${p.producto}</div></div>
       <button class="btn" onclick="document.getElementById('costo-detalle-overlay').remove()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
     </div>
     <div style="font-size:28px; font-weight:700; margin-bottom:12px;">${fmtMoney(p.costoUnit)}</div>
+    <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:14px;">
+      <thead><tr style="font-size:10px; color:var(--text3); letter-spacing:1px;"><th style="text-align:left; padding:6px 8px;">TALLE</th><th>COMPRADAS</th><th>VENDIDAS</th><th>CORRECC.</th><th>QUEDAN</th></tr></thead>
+      <tbody>${filasTalle}</tbody>
+    </table>
+    <div style="font-size:11px; letter-spacing:1.5px; color:var(--text3); margin-bottom:8px;">COMPRAS (PROVEEDOR Y PEDIDO)</div>
     ${filas || '<div style="color:var(--text3); font-size:13px;">Todavía no hay compras cargadas.</div>'}
-    <div style="font-size:12px; color:var(--text3); line-height:1.4;">Promedio ponderado por unidades, con el envío repartido en cada compra. Las ventas ya hechas conservan el costo que tenían ese día.</div>
+    <div style="font-size:12px; color:var(--text3); line-height:1.4;">Si las cantidades no cierran, abrí el pedido que corresponde y corregí la cantidad, el costo o el envío ahí. Costo = promedio ponderado por unidades, con el envío repartido en cada compra. Las ventas ya hechas conservan el costo que tenían ese día.</div>
   </div>`;
   el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
   document.body.appendChild(el);
@@ -6382,7 +6414,7 @@ async function renderStock() {
         <tr class="stock-row">
           <td class="font-bold stock-name" data-key="${repKey}" style="cursor:pointer;">${p.producto}</td>
           <td class="num" data-label="STOCK"><button type="button" class="stock-circle" title="Ver stock por talle" onclick="abrirStockTalles('${tnProductoEnc}', event)">${qty}</button></td>
-          <td class="num" data-label="COSTO"><div class="cell-stack"><button type="button" class="costo-btn" title="Ver de dónde sale el costo" onclick="abrirDetalleCosto('${tnProductoEnc}', event)">${fmtMoney(p.costoUnit)}</button>${p.costoVaria ? '<span class="costo-prom">promedio</span>' : ''}</div></td>
+          <td class="num" data-label="COSTO"><div class="cell-stack"><button type="button" class="costo-btn" title="Ver origen y costo" onclick="abrirDetalleCosto('${tnProductoEnc}', event)">${fmtMoney(p.costoUnit)}</button>${p.costoVaria ? '<span class="costo-prom">promedio</span>' : ''}</div></td>
           <td class="num" data-label="PRECIO VENTA"><div class="cell-stack"><strong>${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.precioVenta)}</strong><span class="costo-prom">transferencia</span></div></td>
           <td class="num" data-label="TIENDA NUBE" style="color:var(--text2);">${promoTn ? fmtMoney(promoTn) : '—'}</td>
           <td data-label="CONTROL">
@@ -7601,6 +7633,10 @@ async function openProductoDetail(key) {
       <span class="badge ${catColor}">${v.categoria}</span>
       <span class="badge ${qty<=2?'red':qty<=5?'orange':'green'}">${qty} en stock (todos los talles)</span>
       <span class="badge gray">${pctVend}% vendido</span>
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <button type="button" class="btn sm" onclick="abrirDetalleCosto(encodeURIComponent(_editProducto))"><i class="ti ti-route"></i> Ver origen del stock (proveedor, pedido, costo y envío)</button>
     </div>
 
     <div style="margin-bottom:20px;">
