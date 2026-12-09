@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.31 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.32 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1872,6 +1872,7 @@
      TAB 3: STOCK
 ═══════════════════════════════════════ -->
 <div id="tab-stock" class="section active container">
+  <div id="stock-ventas-warn"></div>
 
   <div class="tab-toolbar">
     <div class="tab-toolbar-left">
@@ -3461,6 +3462,7 @@ function productoDeKey(key) {
 // ═══════════════════════════
 // STOCK CALCULATION
 // ═══════════════════════════
+let _ventasSinStock = [];
 function buildStockMap() {
   const map = {};
   DATA.compras.forEach(c => {
@@ -3495,12 +3497,22 @@ function buildStockMap() {
   Object.values(map).forEach(m => {
     if (m.totalComprado > 0) m.costoUnit = Math.round(m.costoSuma / m.totalComprado);
   });
+  // Cada venta descuenta del stock de su producto+talle. Si la clave guardada ya no
+  // coincide (por ejemplo se cambió el nombre o el talle se escribió distinto),
+  // se busca el mismo producto+talle sin distinguir mayúsculas ni acentos.
+  const norm = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const sinAsociar = [];
   DATA.ventas.forEach(v => {
-    const k = v.stockKey;
-    if (map[k]) {
-      map[k].disponible -= v.cantidad;
+    let k = v.stockKey;
+    if (!map[k]) {
+      const prod = norm(v.producto || String(k || '').split('__')[0]);
+      const tal = norm(v.talle || String(k || '').split('__')[1]);
+      k = Object.keys(map).find(x => norm(map[x].producto) === prod && norm(map[x].talle) === tal);
     }
+    if (k && map[k]) map[k].disponible -= v.cantidad;
+    else sinAsociar.push(v);
   });
+  _ventasSinStock = sinAsociar;
   return map;
 }
 
@@ -4960,7 +4972,11 @@ function guardarVenta() {
     if (idx === -1) { alert('Venta no encontrada.'); return; }
     const vOld = DATA.ventas[idx];
     const talleNuevo = document.getElementById('v-talle-edit').value.trim() || vOld.talle;
-    const skNuevo = vOld.stockKey.split('__')[0] + '__' + talleNuevo.toUpperCase();
+    const prodEd = vOld.stockKey.split('__')[0];
+    const stockEd = buildStockMap();
+    const normT = t => String(t).trim().toLowerCase();
+    const matchEd = Object.keys(stockEd).find(x => stockEd[x].producto === prodEd && normT(stockEd[x].talle) === normT(talleNuevo));
+    const skNuevo = matchEd || (prodEd + '__' + talleNuevo);
     const metodoPago = document.getElementById('v-metodo-pago').value;
     const facturado = metodoPago === 'transferencia' ? document.getElementById('v-facturado').checked : false;
     const comprador = document.getElementById('v-comprador').value.trim();
@@ -6221,6 +6237,12 @@ function copiarListaDescuento() {
 // ═══════════════════════════
 async function renderStock() {
   const porProducto = buildStockPorProducto();
+  const warn = document.getElementById('stock-ventas-warn');
+  if (warn) {
+    warn.innerHTML = _ventasSinStock.length
+      ? `<div class="alert warning" style="margin:0 0 14px;"><i class="ti ti-alert-triangle"></i><span><strong>${_ventasSinStock.length}</strong> venta${_ventasSinStock.length !== 1 ? 's' : ''} no se pudo${_ventasSinStock.length !== 1 ? 'ieron' : ''} descontar del stock porque no encuentro el producto: ${_ventasSinStock.slice(0, 4).map(v => `${v.producto || v.stockKey} (${v.talle || '—'})`).join(', ')}${_ventasSinStock.length > 4 ? '…' : ''}. Revisá que el nombre y el talle coincidan con el stock.</span></div>`
+      : '';
+  }
   const search = document.getElementById('stock-search').value.toLowerCase().trim();
   const filter = document.getElementById('stock-filter').value;
   const talleFilter = document.getElementById('stock-talle-filter').value;
