@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.32 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.33 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -3113,6 +3113,7 @@ if (!_raw.encargues) _raw.encargues = [];
 if (!_raw.consultas) _raw.consultas = [];
 if (!_raw.gastos) _raw.gastos = [];
 if (!_raw.combos) _raw.combos = [];
+if (!_raw.ajustesStock) _raw.ajustesStock = [];
 if (!_raw.verificacionesTiendanube) _raw.verificacionesTiendanube = {};
 let DATA = _raw;
 
@@ -3513,6 +3514,12 @@ function buildStockMap() {
     else sinAsociar.push(v);
   });
   _ventasSinStock = sinAsociar;
+  // Correcciones manuales de stock (+/-) hechas desde "Corregir cantidades".
+  (DATA.ajustesStock || []).forEach(a => {
+    let k = a.stockKey;
+    if (!map[k]) k = Object.keys(map).find(x => norm(map[x].producto) === norm(a.producto) && norm(map[x].talle) === norm(a.talle));
+    if (k && map[k]) map[k].disponible += a.delta;
+  });
   return map;
 }
 
@@ -4092,21 +4099,37 @@ document.querySelectorAll('.overlay').forEach(o => {
 // ═══════════════════════════
 // TABS
 // ═══════════════════════════
-function abrirStockTalles(productoEncoded, event) {
+function abrirStockTalles(productoEncoded, event, editar) {
   if (event) { event.stopPropagation(); event.preventDefault(); }
   const producto = decodeURIComponent(productoEncoded);
   const p = buildStockPorProducto()[producto];
   if (!p) return;
   const v = getVerificacionTN(producto);
-  const filas = p.talles.map(t => {
+  const filas = p.talles.map((t, i) => {
     const app = Math.max(0, t.disponible);
     const tn = v && v.talles ? (v.talles[t.talle] || 0) : null;
     const ok = tn !== null && tn === app;
+    const celdaApp = editar
+      ? `<input type="number" id="aj-stock-${i}" class="form-input" value="${t.disponible}" style="width:76px; text-align:center; padding:6px 8px; margin:0 auto;">`
+      : app;
     return `<tr><th scope="row" style="text-align:left; padding:10px 12px;">${t.talle}</th>
-      <td style="text-align:center; padding:10px 12px;">${app}</td>
+      <td style="text-align:center; padding:10px 12px;">${celdaApp}</td>
       <td style="text-align:center; padding:10px 12px;">${tn === null ? '—' : tn}</td>
       <td style="text-align:center; padding:10px 12px; font-size:12px; font-weight:800; color:${ok ? 'var(--green)' : 'var(--orange)'};">${ok ? 'OK' : 'REVISAR'}</td></tr>`;
   }).join('');
+  const ajustes = (DATA.ajustesStock || []).filter(a => a.producto === producto);
+  const histHtml = (!editar && ajustes.length) ? `<div style="margin-top:12px; font-size:12px; color:var(--text3);">
+      <div style="letter-spacing:1px; margin-bottom:4px;">CORRECCIONES HECHAS</div>
+      ${ajustes.map(a => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0;"><span>${fmtDate(a.fecha)} · Talle ${a.talle}: <strong style="color:var(--text);">${a.delta > 0 ? '+' : ''}${a.delta}</strong></span><button type="button" class="btn-icon" style="width:26px; height:26px;" title="Deshacer esta corrección" onclick="borrarAjusteStock(${a.id}, '${productoEncoded}')"><i class="ti ti-x"></i></button></div>`).join('')}
+    </div>` : '';
+  const pie = editar
+    ? `<div style="font-size:12px; color:var(--text3); margin-bottom:10px;">Poné la cantidad que realmente tenés de cada talle. La app guarda la diferencia como una corrección (no toca las compras ni las ventas).</div>
+       <div style="display:flex; gap:8px; justify-content:flex-end;">
+         <button class="btn" onclick="abrirStockTalles('${productoEncoded}')">Cancelar</button>
+         <button class="btn primary" onclick="guardarAjusteStock('${productoEncoded}')"><i class="ti ti-device-floppy"></i> Guardar corrección</button>
+       </div>`
+    : `<div style="font-size:12px; color:var(--text3); line-height:1.4; margin-bottom:10px;">Para vender, registrá la venta en VENTAS. Para sumar stock, cargá un pedido en PEDIDOS. Si las cantidades no coinciden con lo que tenés, corregilas acá.</div>
+       <button class="btn sm" onclick="abrirStockTalles('${productoEncoded}', null, true)"><i class="ti ti-adjustments"></i> Corregir cantidades</button>${histHtml}`;
   const old = document.getElementById('costo-detalle-overlay');
   if (old) old.remove();
   const el = document.createElement('div');
@@ -4118,13 +4141,41 @@ function abrirStockTalles(productoEncoded, event) {
       <button class="btn" onclick="document.getElementById('costo-detalle-overlay').remove()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
     </div>
     <table class="tabla-talles" style="width:100%; border-collapse:collapse; margin-bottom:12px;">
-      <thead><tr style="font-size:11px; color:var(--text3); letter-spacing:1px;"><th style="text-align:left; padding:8px 12px;">TALLE</th><th>APP</th><th>TIENDA</th><th>ESTADO</th></tr></thead>
+      <thead><tr style="font-size:11px; color:var(--text3); letter-spacing:1px;"><th style="text-align:left; padding:8px 12px;">TALLE</th><th>${editar ? 'REAL' : 'APP'}</th><th>TIENDA</th><th>ESTADO</th></tr></thead>
       <tbody>${filas}</tbody>
     </table>
-    <div style="font-size:12px; color:var(--text3); line-height:1.4;">Para vender, registrá la venta en VENTAS. Para sumar stock, cargá un pedido en PEDIDOS.</div>
+    ${pie}
   </div>`;
   el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
   document.body.appendChild(el);
+}
+
+function guardarAjusteStock(productoEncoded) {
+  const producto = decodeURIComponent(productoEncoded);
+  const p = buildStockPorProducto()[producto];
+  if (!p) return;
+  DATA.ajustesStock = DATA.ajustesStock || [];
+  let cambios = 0;
+  p.talles.forEach((t, i) => {
+    const el = document.getElementById('aj-stock-' + i);
+    if (!el || el.value === '') return;
+    const real = parseInt(el.value);
+    if (isNaN(real) || real < 0) return;
+    const delta = real - t.disponible;
+    if (delta === 0) return;
+    DATA.ajustesStock.push({ id: Date.now() + i, stockKey: `${t.producto}__${t.talle}`, producto: t.producto, talle: t.talle, delta, fecha: today(), motivo: 'Corrección manual' });
+    cambios++;
+  });
+  if (cambios) { save(); renderAll(); }
+  abrirStockTalles(productoEncoded);
+}
+
+function borrarAjusteStock(id, productoEncoded) {
+  if (!confirm('¿Deshacer esta corrección? El stock vuelve al valor anterior.')) return;
+  DATA.ajustesStock = (DATA.ajustesStock || []).filter(a => a.id !== id);
+  save();
+  renderAll();
+  abrirStockTalles(productoEncoded);
 }
 
 function abrirDetalleCosto(productoEncoded, event) {
