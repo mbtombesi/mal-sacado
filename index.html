@@ -313,6 +313,19 @@
   .badge.gray { background: rgba(255,255,255,0.06); color: var(--text3); }
   .badge.accent { background: rgba(232,255,71,0.12); color: var(--accent); }
 
+  /* ── CONTROL TIENDANUBE (checklist manual de verificación) ── */
+  .tn-check-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 600;
+    border: 1px solid transparent; cursor: pointer; font-family: inherit;
+    white-space: nowrap; margin-top: 4px;
+  }
+  .tn-check-btn.tn-pendiente { background: rgba(255,255,255,0.06); color: var(--text3); border-color: var(--border2); }
+  .tn-check-btn.tn-ok { background: rgba(61,214,140,0.12); color: var(--green); }
+  .tn-check-btn.tn-cambio { background: rgba(255,170,60,0.14); color: var(--orange); }
+  .tn-check-btn:hover { filter: brightness(1.2); }
+  .tn-check-btn:active { transform: scale(0.96); }
+
   /* ── PROGRESS BAR ── */
   .progress-wrap { margin-bottom: 14px; }
   .progress-label {
@@ -1353,7 +1366,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.20 · 11/11/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.21 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1735,6 +1748,12 @@
         <option value="medio">Stock medio (3-5)</option>
         <option value="alto">Stock alto (6+)</option>
       </select>
+      <select class="form-select" style="max-width:200px; font-size:13px;" id="stock-tn-filter" onchange="renderStock()" title="Control manual contra Tiendanube">
+        <option value="todos">Tiendanube: todos</option>
+        <option value="pendiente">Tiendanube: pendientes</option>
+        <option value="cambio">Tiendanube: cambió</option>
+        <option value="ok">Tiendanube: verificados</option>
+      </select>
     </div>
     <div class="tab-toolbar-right">
       <button class="btn primary sm" onclick="openModal('modal-stock-rapido')" title="Agregar un producto directo al stock"><i class="ti ti-plus"></i> Agregar producto</button>
@@ -1747,6 +1766,8 @@
       </div>
     </div>
   </div>
+
+  <div class="hint" id="stock-tn-summary" style="margin-bottom:10px;"></div>
 
   <div id="stock-grid-wrap" class="view-lista">
     <div class="card" id="stock-table-wrap">
@@ -2863,6 +2884,7 @@ if (!_raw.encargues) _raw.encargues = [];
 if (!_raw.consultas) _raw.consultas = [];
 if (!_raw.gastos) _raw.gastos = [];
 if (!_raw.combos) _raw.combos = [];
+if (!_raw.verificacionesTiendanube) _raw.verificacionesTiendanube = {};
 let DATA = _raw;
 
 const UNDO_KEY = 'malsacado_undo_stack';
@@ -3277,6 +3299,50 @@ function buildStockPorProducto() {
     p.precioVariable = new Set(p.talles.map(t => t.precioVenta)).size > 1;
   });
   return porProducto;
+}
+
+// ═══════════════════════════
+// CONTROL MANUAL DE TIENDANUBE (checklist)
+// ═══════════════════════════
+// Reemplaza el cuadernillo en papel: para cada producto, ella misma entra a
+// Tiendanube, compara contra lo que dice acá (stock y precio a cargar) y lo
+// marca como verificado. Si el stock o el precio cambian después de marcarlo
+// (por una venta, reposición, etc.), queda detectado como "cambió" en vez de
+// seguir mostrando el visto verde, para que sepa qué falta re-chequear.
+function getVerificacionTN(producto) {
+  return (DATA.verificacionesTiendanube || {})[producto] || null;
+}
+
+function estadoVerificacionTN(p) {
+  const v = getVerificacionTN(p.producto);
+  if (!v) return 'pendiente';
+  if (v.stock !== p.disponible || v.precio !== p.precioVenta) return 'cambio';
+  return 'ok';
+}
+
+function toggleVerificacionTN(productoEncoded, event) {
+  if (event) { event.stopPropagation(); event.preventDefault(); }
+  const producto = decodeURIComponent(productoEncoded);
+  const porProducto = buildStockPorProducto();
+  const p = porProducto[producto];
+  if (!p) return;
+  DATA.verificacionesTiendanube = DATA.verificacionesTiendanube || {};
+  const estado = estadoVerificacionTN(p);
+  if (estado === 'ok') {
+    // Ya estaba marcado y no cambió nada: lo desmarca (se dio cuenta que en
+    // realidad falta corregir algo en Tiendanube, o quiere volver a revisarlo).
+    delete DATA.verificacionesTiendanube[producto];
+  } else {
+    // Estaba pendiente, o había cambiado desde la última vez: lo marca como
+    // verificado ahora mismo, con una foto del stock/precio actuales.
+    DATA.verificacionesTiendanube[producto] = {
+      fecha: new Date().toISOString(),
+      stock: p.disponible,
+      precio: p.precioVenta
+    };
+  }
+  save();
+  renderStock();
 }
 
 // ═══════════════════════════
@@ -5566,6 +5632,7 @@ async function renderStock() {
   const search = document.getElementById('stock-search').value.toLowerCase().trim();
   const filter = document.getElementById('stock-filter').value;
   const talleFilter = document.getElementById('stock-talle-filter').value;
+  const tnFilter = document.getElementById('stock-tn-filter').value;
   const grid = document.getElementById('stock-grid');
   const tableWrap = document.getElementById('stock-table-wrap');
   const tbody = document.getElementById('stock-tbody');
@@ -5582,6 +5649,17 @@ async function renderStock() {
     talleSelect.value = prevTalle;
   }
 
+  // Resumen del control manual de Tiendanube, calculado sobre TODOS los
+  // productos (no solo los que pasan los filtros), para que el contador de
+  // arriba siempre refleje el estado real de todo el stock.
+  const todos = Object.values(porProducto);
+  const tnCounts = { pendiente: 0, cambio: 0, ok: 0 };
+  todos.forEach(p => { tnCounts[estadoVerificacionTN(p)]++; });
+  const tnSummaryEl = document.getElementById('stock-tn-summary');
+  if (tnSummaryEl) {
+    tnSummaryEl.innerHTML = `<i class="ti ti-clipboard-check"></i> Control Tiendanube: <strong style="color:var(--green);">${tnCounts.ok} verificados</strong> · <strong style="color:var(--orange);">${tnCounts.cambio} cambiaron desde que los marcaste</strong> · <strong style="color:var(--text2);">${tnCounts.pendiente} pendientes</strong> de ${todos.length} productos`;
+  }
+
   let items = Object.values(porProducto).filter(p => {
     const matchSearch = !search || p.producto.toLowerCase().includes(search) || p.proveedor.toLowerCase().includes(search) || p.talles.some(t => t.talle.toLowerCase().includes(search));
     const matchTalle = talleFilter === 'todos' || p.talles.some(t => t.talle === talleFilter);
@@ -5591,7 +5669,8 @@ async function renderStock() {
       filter === 'bajo' ? qty <= 2 && qty > 0 :
       filter === 'medio' ? qty >= 3 && qty <= 5 :
       filter === 'alto' ? qty >= 6 : true;
-    return matchSearch && matchTalle && matchFilter;
+    const matchTn = tnFilter === 'todos' || estadoVerificacionTN(p) === tnFilter;
+    return matchSearch && matchTalle && matchFilter && matchTn;
   });
 
   if (items.length === 0) {
@@ -5624,6 +5703,16 @@ async function renderStock() {
       const promoTn = (p.precioVenta || 0) > 0 ? (p.precioVenta / 0.8) : 0;
       const catColor = catColors[p.categoria] || 'gray';
       const repKey = p.producto + '__' + p.talles[0].talle;
+      const tnEstado = estadoVerificacionTN(p);
+      const tnProductoEnc = encodeURIComponent(p.producto);
+      const tnLabel = tnEstado === 'ok' ? 'Verificado' : tnEstado === 'cambio' ? 'Cambió ⚠' : 'Marcar OK';
+      const tnIcon = tnEstado === 'ok' ? 'ti-square-check' : tnEstado === 'cambio' ? 'ti-alert-triangle' : 'ti-square';
+      const tnV = getVerificacionTN(p.producto);
+      const tnTitle = tnEstado === 'ok'
+        ? `Verificado el ${tnV ? new Date(tnV.fecha).toLocaleDateString('es-AR') : ''}. Click para desmarcar.`
+        : tnEstado === 'cambio'
+        ? `Lo habías verificado, pero el stock o precio cambió desde entonces. Click para re-verificar.`
+        : 'Click cuando confirmes que Tiendanube ya tiene este producto con este stock y precio.';
       return `
         <tr class="stock-row" data-key="${repKey}" style="cursor:pointer;">
           <td class="font-bold"><span class="badge ${catColor}" style="margin-right:6px;">${p.categoria}</span>${p.producto}</td>
@@ -5631,7 +5720,12 @@ async function renderStock() {
           <td class="num" style="font-weight:700; color:${qtyColor};">${qty}</td>
           <td class="num">${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.costoUnit)}</td>
           <td class="num">${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.precioVenta)}</td>
-          <td class="num">${promoTn ? fmtMoney(promoTn) : '—'}</td>
+          <td class="num" style="vertical-align:middle;">
+            <div>${promoTn ? fmtMoney(promoTn) : '—'}</div>
+            <button type="button" class="tn-check-btn tn-${tnEstado}" title="${tnTitle}" onclick="toggleVerificacionTN('${tnProductoEnc}', event)">
+              <i class="ti ${tnIcon}"></i> ${tnLabel}
+            </button>
+          </td>
           <td class="num" style="color:var(--green);">${fmtMoney(Math.max(0,p.ganPot))}</td>
         </tr>`;
     }).join('');
