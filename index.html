@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.34 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.35 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -2520,6 +2520,13 @@
         <button type="button" class="btn sm" onclick="document.getElementById('enc-desc').value=''; actualizarResumenSena();">Quitar</button>
       </div>
       <div class="hint" style="margin-top:5px;">Se aplica sobre el total del encargue (ej: 5% por llevar 2 unidades).</div>
+    </div>
+
+    <div class="form-row" id="enc-yapedido-row" style="display:none;">
+      <label style="display:flex; align-items:flex-start; gap:8px; font-size:13px; cursor:pointer;">
+        <input type="checkbox" id="enc-ya-pedido" style="margin-top:3px;">
+        <span>Ya lo cargué en un pedido a un proveedor <span style="color:var(--text3);">(al tocar "Llegó" no se suma de nuevo al stock)</span></span>
+      </label>
     </div>
 
     <div class="form-row" id="enc-sena-row" style="display:none;">
@@ -4213,7 +4220,9 @@ function abrirDetalleCosto(productoEncoded, event) {
         Camiseta ${fmtMoney(sinEnvio)} + envío ${fmtMoney(envioU)} = <strong style="color:var(--text);">${fmtMoney(c.costoUnit)}</strong> c/u<br>
         Pagaste ${fmtMoney(sinEnvio * c.cantidad)} + ${fmtMoney(envioU * c.cantidad)} de envío = <strong style="color:var(--text);">${fmtMoney(c.costoUnit * c.cantidad)}</strong>
       </div>
-      ${num ? `<button type="button" class="btn sm" style="margin-top:8px;" onclick="document.getElementById('costo-detalle-overlay').remove(); abrirPedido(${num})"><i class="ti ti-pencil"></i> Ver / editar este pedido</button>` : ''}
+      ${num ? `<button type="button" class="btn sm" style="margin-top:8px;" onclick="document.getElementById('costo-detalle-overlay').remove(); abrirPedido(${num})"><i class="ti ti-pencil"></i> Ver / editar este pedido</button>`
+            : `<div style="font-size:11px; color:var(--text3); margin-top:6px;">${c.reservadoPara ? 'Entró al tocar "Llegó" en un encargue (no viene de un pedido a proveedor).' : 'Cargada directo al stock (sin pedido).'}</div>
+               <button type="button" class="btn sm" style="margin-top:8px;" onclick="eliminarCompraDesdeOrigen(${c.id}, '${productoEncoded}')"><i class="ti ti-trash"></i> Eliminar esta compra</button>`}
     </div>`;
   }).join('');
   const old = document.getElementById('costo-detalle-overlay');
@@ -4237,6 +4246,16 @@ function abrirDetalleCosto(productoEncoded, event) {
   </div>`;
   el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
   document.body.appendChild(el);
+}
+
+function eliminarCompraDesdeOrigen(id, productoEncoded) {
+  const c = DATA.compras.find(x => x.id === id);
+  if (!c) return;
+  if (!confirm(`¿Eliminar esta compra (${c.cantidad} u. talle ${c.talle} · ${c.proveedor || 'sin proveedor'})? Se descuenta del stock.`)) return;
+  DATA.compras = DATA.compras.filter(x => x.id !== id);
+  save();
+  renderAll();
+  abrirDetalleCosto(productoEncoded);
 }
 
 function toggleMenu(force) {
@@ -4530,6 +4549,7 @@ function setEncargueTipo(tipo) {
   document.getElementById('enc-envio-block').style.display = tipo === 'cliente' ? 'block' : 'none';
   document.getElementById('enc-sena-row').style.display = tipo === 'cliente' ? 'block' : 'none';
   document.getElementById('enc-desc-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-yapedido-row').style.display = tipo === 'cliente' ? 'block' : 'none';
   actualizarResumenSena();
   document.getElementById('enc-precio-hint').textContent = tipo === 'proveedor'
     ? 'Precio sugerido para cuando quede en stock.'
@@ -4683,6 +4703,7 @@ function resetModalEncargue() {
     if (el) el.value = '';
   });
   document.getElementById('enc-edit-id').value = '';
+  document.getElementById('enc-ya-pedido').checked = false;
   document.getElementById('modal-encargue-title').textContent = 'Registrar encargue';
   document.querySelector('#modal-encargue .btn.primary').innerHTML = '<i class="ti ti-hourglass"></i> Registrar encargue';
   document.getElementById('enc-cantidad').value = 1;
@@ -4721,6 +4742,7 @@ function editarEncargue(id) {
   document.getElementById('enc-notas').value = e.notas || '';
   document.getElementById('enc-sena').value = e.sena || '';
   document.getElementById('enc-desc').value = e.descuento || '';
+  document.getElementById('enc-ya-pedido').checked = !!e.yaEnPedido;
   actualizarResumenSena();
 }
 
@@ -4760,6 +4782,7 @@ function guardarEncargue() {
   const base = {
     tipo, quien, telefono, items, envio,
     sena: tipo === 'cliente' ? (parseFloat(document.getElementById('enc-sena').value) || 0) : 0,
+    yaEnPedido: tipo === 'cliente' ? document.getElementById('enc-ya-pedido').checked : false,
     descuento: tipo === 'cliente' ? (Math.min(Math.max(parseFloat(document.getElementById('enc-desc').value) || 0, 0), 100)) : 0,
     producto: resumenProducto, categoria: primero.categoria, talle: primero.talle, cantidad: cantidadTotal,
     costoUnit: items.length > 1 ? (items.reduce((s, i) => s + i.costoUnit * i.cantidad, 0) / (cantidadTotal || 1)) : primero.costoUnit,
@@ -4793,10 +4816,13 @@ function marcarEncargueLlegado(id) {
   const items = encItems(e);
   const detalle = items.map(i => `${i.producto} (talle ${i.talle})`).join(', ');
   if (e.estado === 'llego') return;
-  if (!confirm(`¿Confirmás que llegó ${items.length > 1 ? 'todo' : ''} "${detalle}"? Se va a sumar al Stock.` + (esCliente ? ' El encargue queda en "Falta entregar" con los datos de envío.' : ''))) return;
+  const sumaStock = !e.yaEnPedido;
+  if (!confirm(`¿Confirmás que llegó ${items.length > 1 ? 'todo' : ''} "${detalle}"? ` + (sumaStock ? 'Se va a sumar al Stock.' : 'No se suma al stock porque ya lo cargaste en un pedido a proveedor.') + (esCliente ? ' El encargue queda en "Falta entregar" con los datos de envío.' : ''))) return;
 
-  items.forEach(i => {
+  const pedidoNum = sumaStock ? getNextPedidoNumero() : null;
+  (sumaStock ? items : []).forEach(i => {
     DATA.compras.push({
+      pedidoNumero: pedidoNum,
       id: Date.now() + Math.random(),
       proveedor: esCliente ? `Encargue de ${e.quien}` : e.quien,
       producto: i.producto,
@@ -4820,7 +4846,7 @@ function marcarEncargueLlegado(id) {
     e.fechaLlegada = today();
     save();
     renderAll();
-    alert(`Sumado a Stock. Quedó en "Falta entregar". No te olvides de registrar la venta para ${e.quien} cuando se la entregues.`);
+    alert(`${sumaStock ? 'Sumado a Stock. ' : ''}Quedó en "Falta entregar". No te olvides de registrar la venta para ${e.quien} cuando se la entregues.`);
   } else {
     DATA.encargues = DATA.encargues.filter(x => x.id !== e.id);
     save();
