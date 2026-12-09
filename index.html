@@ -1475,7 +1475,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.27 · 09/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.28 · 09/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1928,6 +1928,7 @@
         <button class="view-btn active" onclick="setEncargueFilter('todos', this)">Todos</button>
         <button class="view-btn" onclick="setEncargueFilter('proveedor', this)">De proveedores</button>
         <button class="view-btn" onclick="setEncargueFilter('cliente', this)">De clientes</button>
+        <button class="view-btn" onclick="setEncargueFilter('entregar', this)">Falta entregar</button>
       </div>
     </div>
     <div class="tab-toolbar-right">
@@ -2489,8 +2490,14 @@
 
     <div class="form-row" id="enc-precio-row">
       <label class="form-label">Precio de venta ($)</label>
-      <input type="number" class="form-input" id="enc-precio" min="0" placeholder="25000">
+      <input type="number" class="form-input" id="enc-precio" min="0" placeholder="25000" oninput="actualizarResumenSena()">
       <div class="hint" style="margin-top:5px;" id="enc-precio-hint">Precio sugerido para cuando quede en stock.</div>
+    </div>
+
+    <div class="form-row" id="enc-sena-row" style="display:none;">
+      <label class="form-label">SEÑA (opcional) ($)</label>
+      <input type="number" class="form-input" id="enc-sena" min="0" placeholder="Ej: 15000" oninput="actualizarResumenSena()">
+      <div class="hint" style="margin-top:5px;" id="enc-sena-resumen">Si el cliente dejó seña, cargala y te calculo lo que le falta pagar.</div>
     </div>
 
     <div class="form-row">
@@ -4393,6 +4400,8 @@ function setEncargueTipo(tipo) {
   document.getElementById('enc-costo-row').style.display = tipo === 'proveedor' ? 'block' : 'none';
   document.getElementById('enc-telefono-row').style.display = tipo === 'cliente' ? 'block' : 'none';
   document.getElementById('enc-envio-block').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-sena-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  actualizarResumenSena();
   document.getElementById('enc-precio-hint').textContent = tipo === 'proveedor'
     ? 'Precio sugerido para cuando quede en stock.'
     : 'Precio ya acordado con el cliente.';
@@ -4404,6 +4413,24 @@ let encDraft = [];
 function encItems(e) {
   if (e.items && e.items.length) return e.items;
   return [{ producto: e.producto, categoria: e.categoria, talle: e.talle, cantidad: e.cantidad, costoUnit: e.costoUnit || 0, precioVenta: e.precioVenta || 0 }];
+}
+
+function encTotalVenta(e) {
+  return encItems(e).reduce((t, i) => t + (i.precioVenta || 0) * (i.cantidad || 0), 0);
+}
+
+function actualizarResumenSena() {
+  const el = document.getElementById('enc-sena-resumen');
+  if (!el) return;
+  const sena = parseFloat(document.getElementById('enc-sena').value) || 0;
+  if (!sena) { el.textContent = 'Si el cliente dejó seña, cargala y te calculo lo que le falta pagar.'; return; }
+  const items = [...encDraft];
+  const actual = leerItemEncargue();
+  if (actual) items.push(actual);
+  const total = items.reduce((t, i) => t + (i.precioVenta || 0) * (i.cantidad || 0), 0);
+  el.innerHTML = total
+    ? `Total ${fmtMoney(total)} − seña ${fmtMoney(sena)} = <strong>le falta pagar ${fmtMoney(total - sena)}</strong>`
+    : 'Completá el precio de venta para calcular lo que falta pagar.';
 }
 
 function leerItemEncargue() {
@@ -4432,12 +4459,14 @@ function agregarItemEncargue() {
   encDraft.push(it);
   limpiarItemEncargue();
   renderEncDraft();
+  actualizarResumenSena();
   document.getElementById('enc-producto').focus();
 }
 
 function quitarItemEncargue(i) {
   encDraft.splice(i, 1);
   renderEncDraft();
+  actualizarResumenSena();
 }
 
 function renderEncDraft() {
@@ -4516,7 +4545,7 @@ function getClientes() {
 }
 
 function resetModalEncargue() {
-  ['enc-quien','enc-telefono','enc-producto','enc-talle','enc-costo','enc-precio','enc-notas'].forEach(id => {
+  ['enc-quien','enc-telefono','enc-producto','enc-talle','enc-costo','enc-precio','enc-notas','enc-sena'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -4557,6 +4586,8 @@ function editarEncargue(id) {
   document.getElementById('enc-fecha-pedido').value = e.fechaPedido || today();
   document.getElementById('enc-fecha-estimada').value = e.fechaEstimada || '';
   document.getElementById('enc-notas').value = e.notas || '';
+  document.getElementById('enc-sena').value = e.sena || '';
+  actualizarResumenSena();
 }
 
 function guardarEncargue() {
@@ -4594,6 +4625,7 @@ function guardarEncargue() {
   const resumenProducto = primero.producto + (items.length > 1 ? ` (+${items.length - 1} más)` : '');
   const base = {
     tipo, quien, telefono, items, envio,
+    sena: tipo === 'cliente' ? (parseFloat(document.getElementById('enc-sena').value) || 0) : 0,
     producto: resumenProducto, categoria: primero.categoria, talle: primero.talle, cantidad: cantidadTotal,
     costoUnit: items.length > 1 ? (items.reduce((s, i) => s + i.costoUnit * i.cantidad, 0) / (cantidadTotal || 1)) : primero.costoUnit,
     precioVenta: primero.precioVenta, fechaPedido, fechaEstimada, notas
@@ -4625,7 +4657,8 @@ function marcarEncargueLlegado(id) {
   const esCliente = e.tipo === 'cliente';
   const items = encItems(e);
   const detalle = items.map(i => `${i.producto} (talle ${i.talle})`).join(', ');
-  if (!confirm(`¿Confirmás que llegó ${items.length > 1 ? 'todo' : ''} "${detalle}"? Se va a sumar al Stock.`)) return;
+  if (e.estado === 'llego') return;
+  if (!confirm(`¿Confirmás que llegó ${items.length > 1 ? 'todo' : ''} "${detalle}"? Se va a sumar al Stock.` + (esCliente ? ' El encargue queda en "Falta entregar" con los datos de envío.' : ''))) return;
 
   items.forEach(i => {
     DATA.compras.push({
@@ -4646,12 +4679,27 @@ function marcarEncargueLlegado(id) {
     });
   });
 
+  if (esCliente) {
+    // Se queda en Encargues como "falta entregar" para conservar los datos de envío y el saldo.
+    e.estado = 'llego';
+    e.fechaLlegada = today();
+    save();
+    renderAll();
+    alert(`Sumado a Stock. Quedó en "Falta entregar". No te olvides de registrar la venta para ${e.quien} cuando se la entregues.`);
+  } else {
+    DATA.encargues = DATA.encargues.filter(x => x.id !== e.id);
+    save();
+    renderAll();
+  }
+}
+
+function marcarEncargueEntregado(id) {
+  const e = DATA.encargues.find(x => String(x.id) === String(id));
+  if (!e) return;
+  if (!confirm(`¿Ya le entregaste el pedido a ${e.quien}? Se saca de Encargues.`)) return;
   DATA.encargues = DATA.encargues.filter(x => x.id !== e.id);
   save();
   renderAll();
-  if (esCliente) {
-    alert(`Sumado a Stock. No te olvides de registrar la venta para ${e.quien} cuando se la entregues.`);
-  }
 }
 
 function setEncargueFilter(f, btn) {
@@ -4674,7 +4722,7 @@ function renderEncargues() {
   const searchEl = document.getElementById('encargues-search');
   const search = searchEl ? searchEl.value.toLowerCase().trim() : '';
   const filtered = encargues.filter(e => {
-    const matchTipo = encargueFilter === 'todos' || e.tipo === encargueFilter;
+    const matchTipo = encargueFilter === 'todos' || (encargueFilter === 'entregar' ? e.estado === 'llego' : e.tipo === encargueFilter);
     const matchSearch = !search || e.producto.toLowerCase().includes(search) || (e.quien || '').toLowerCase().includes(search);
     return matchTipo && matchSearch;
   });
@@ -4683,12 +4731,15 @@ function renderEncargues() {
     return;
   }
 
-  const sorted = [...filtered].sort((a,b) => (a.fechaEstimada||'9999').localeCompare(b.fechaEstimada||'9999'));
+  const sorted = [...filtered].sort((a,b) => ((a.estado === 'llego') ? 0 : 1) - ((b.estado === 'llego') ? 0 : 1) || (a.fechaEstimada||'9999').localeCompare(b.fechaEstimada||'9999'));
 
   list.innerHTML = sorted.map(e => {
     const esCliente = e.tipo === 'cliente';
     const hoy = today();
-    const atrasado = e.fechaEstimada && e.fechaEstimada < hoy;
+    const llego = e.estado === 'llego';
+    const atrasado = !llego && e.fechaEstimada && e.fechaEstimada < hoy;
+    const totalVenta = encTotalVenta(e);
+    const senaHtml = (esCliente && e.sena) ? `<div style="margin-top:4px; font-size:13px; color:var(--text2);"><i class="ti ti-cash" style="font-size:12px;"></i> Total ${fmtMoney(totalVenta)} · Seña ${fmtMoney(e.sena)} · <strong style="color:var(--accent);">Falta pagar ${fmtMoney(Math.max(totalVenta - e.sena, 0))}</strong></div>` : '';
     return `
       <div class="encargue-card tipo-${e.tipo}">
         <div class="encargue-main">
@@ -4698,8 +4749,9 @@ function renderEncargues() {
           <div class="encargue-meta">
             <span class="badge ${esCliente ? 'accent' : 'blue'}">${esCliente ? 'Cliente' : 'Proveedor'}: ${e.quien}</span>
             ${e.telefono ? `<span style="margin-left:8px;"><i class="ti ti-phone" style="font-size:11px;"></i> ${e.telefono}</span>` : ''}
-            ${e.fechaEstimada ? `<span style="margin-left:8px;">Llegada estimada: ${fmtDate(e.fechaEstimada)}${atrasado ? ' <strong style=\"color:var(--orange);\">(atrasado)</strong>' : ''}</span>` : `<span style="margin-left:8px;">Pedido el ${fmtDate(e.fechaPedido)}</span>`}
+            ${llego ? `<span class="badge green" style="margin-left:8px;"><i class="ti ti-package"></i> Llegó ${e.fechaLlegada ? fmtDate(e.fechaLlegada) : ''} · falta entregar</span>` : e.fechaEstimada ? `<span style="margin-left:8px;">Llegada estimada: ${fmtDate(e.fechaEstimada)}${atrasado ? ' <strong style=\"color:var(--orange);\">(atrasado)</strong>' : ''}</span>` : `<span style="margin-left:8px;">Pedido el ${fmtDate(e.fechaPedido)}</span>`}
             ${e.notas ? `<div style="margin-top:3px;">${e.notas}</div>` : ''}
+            ${senaHtml}
             ${e.envio ? `<div style="margin-top:4px; color:var(--text2);"><i class="ti ti-truck-delivery" style="font-size:12px;"></i> ${e.envio.tipo === 'bahia'
               ? 'Envío Bahía Blanca — ' + (e.envio.direccion || '')
               : 'Correo Argentino — ' + (e.envio.nombre || '') + ', ' + (e.envio.localidad || '') + ' (' + (e.envio.provincia || '') + '), CP ' + (e.envio.cp || '') + ' · ' + (e.envio.entrega || '') + ' · DNI ' + (e.envio.dni || '') + ' · ' + (e.envio.email || '') + (e.envio.contacto ? ' · Tel. ' + e.envio.contacto : '')}
@@ -4709,7 +4761,9 @@ function renderEncargues() {
         <div class="encargue-actions">
           <button class="btn-icon" onclick="editarEncargue(${e.id})" title="Editar"><i class="ti ti-pencil"></i></button>
           <button class="btn-icon" onclick="eliminarEncargue(${e.id})" title="Eliminar"><i class="ti ti-trash"></i></button>
-          <button class="btn primary sm" onclick="marcarEncargueLlegado(${e.id})"><i class="ti ti-check"></i> Llegó</button>
+          ${llego
+            ? `<button class="btn primary sm" onclick="marcarEncargueEntregado(${e.id})"><i class="ti ti-package-export"></i> Entregado</button>`
+            : `<button class="btn primary sm" onclick="marcarEncargueLlegado(${e.id})"><i class="ti ti-check"></i> Llegó</button>`}
         </div>
       </div>`;
   }).join('');
@@ -5131,7 +5185,7 @@ function renderInicio() {
   }
 
   // Encargues pendientes
-  const encPendientes = DATA.encargues || [];
+  const encPendientes = (DATA.encargues || []).filter(e => e.estado !== 'llego');
   const encAtrasados = encPendientes.filter(e => e.fechaEstimada && e.fechaEstimada < today());
   if (encAtrasados.length > 0) {
     alerts += `<div class="alert warning"><i class="ti ti-hourglass"></i><span><strong>${encAtrasados.length}</strong> encargue${encAtrasados.length !== 1 ? 's' : ''} atrasado${encAtrasados.length !== 1 ? 's' : ''} respecto a la fecha estimada de llegada.</span></div>`;
@@ -5281,7 +5335,7 @@ function renderConsultasInicio() {
 function renderEncarguesCountdown() {
   const card = document.getElementById('inicio-encargues-countdown-card');
   const list = document.getElementById('inicio-encargues-countdown-list');
-  const conFecha = (DATA.encargues || []).filter(e => e.fechaEstimada);
+  const conFecha = (DATA.encargues || []).filter(e => e.fechaEstimada && e.estado !== 'llego');
   if (conFecha.length === 0) {
     card.style.display = 'none';
     return;
@@ -5470,7 +5524,7 @@ function renderInformes() {
   }
 
   // Otros datos del mes
-  const encargues = DATA.encargues || [];
+  const encargues = (DATA.encargues || []).filter(e => e.estado !== 'llego');
   const valorEncargues = encargues.reduce((s,e) => s + encItems(e).reduce((t,i) => t + (i.costoUnit || 0) * i.cantidad, 0), 0);
   const margenPct = stats.vendido > 0 ? Math.round((stats.vendido - stats.costoTotal) / stats.vendido * 100) : 0;
   document.getElementById('inf-otros-list').innerHTML = `
