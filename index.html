@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mal Sacado — Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -503,7 +503,16 @@
   .encargue-card.tipo-proveedor { border-left: 3px solid var(--blue); }
   .encargue-main { flex: 1; min-width: 200px; }
   .encargue-meta { font-size: 11px; color: var(--text3); margin-top: 3px; }
-  .encargue-actions { display: flex; gap: 8px; }
+  .encargue-actions { display: flex; gap: 8px; align-self: flex-start; }
+  .enc-head { display:flex; align-items:center; gap:12px; cursor:pointer; user-select:none; }
+  .enc-chev { flex:none; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border:1px solid var(--border2); border-radius:8px; color:var(--text2); font-size:18px; transition:transform .15s; }
+  .enc-chev.open { transform:rotate(180deg); color:var(--accent); }
+  .enc-nombre { font-size:20px; font-weight:700; line-height:1.2; color:var(--text); }
+  .enc-sub { font-size:12px; color:var(--text3); margin-top:2px; }
+  .enc-saldo { margin-left:auto; text-align:right; line-height:1.1; padding-left:8px; }
+  .enc-saldo small { display:block; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--text3); }
+  .enc-saldo strong { font-size:20px; color:var(--accent); }
+  .enc-detalle { margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:13px; }
   .tipo-toggle { display: flex; gap: 8px; margin-bottom: 4px; }
   .tipo-toggle button {
     flex: 1; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border);
@@ -1361,6 +1370,118 @@
   .prod-recovery-label {
     display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); margin-top: 3px;
   }
+
+  /* ── MENÚ LATERAL DESPLEGABLE (sobre la pantalla, en PC y celular) ── */
+  .app-shell { display: block !important; }
+  .sidebar {
+    position: fixed !important; top: 0 !important; left: 0 !important; bottom: 0 !important;
+    height: 100vh !important; height: 100dvh !important; width: 290px !important; max-width: 86vw;
+    z-index: 200; transform: translateX(-104%); transition: transform .22s ease;
+    border-right: 1px solid var(--border) !important; border-bottom: none !important;
+    overflow-y: auto; box-shadow: none;
+  }
+  .sidebar.open { transform: none; box-shadow: 12px 0 40px rgba(0,0,0,.6); }
+  .nav-scrim {
+    position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.55);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .nav-scrim.open { opacity: 1; pointer-events: auto; }
+  .nav-tabs {
+    position: static !important; flex-direction: column !important; overflow-x: visible !important;
+    overflow-y: auto !important; box-shadow: none !important; border-top: none !important;
+    padding: 10px !important; gap: 2px !important; flex: 1 !important; scroll-snap-type: none !important;
+  }
+  .nav-tabs .tab-btn {
+    flex-direction: row !important; width: 100% !important; min-width: 0 !important;
+    font-size: 14px !important; padding: 12px 12px !important; gap: 10px !important;
+    border-top: 0 !important; min-height: 44px; white-space: nowrap;
+  }
+  .nav-tabs .tab-btn i { font-size: 18px !important; }
+  .nav-tabs .tab-btn.active { background: var(--surface2) !important; color: var(--accent) !important; }
+  .nav-tabs .tab-btn.active::before { display: block !important; left: 0; }
+  .nav-tabs .tab-btn .badge { margin-left: auto !important; }
+  .sidebar-logo .logo-sub { display: block !important; }
+  .sidebar-status { flex-direction: column !important; }
+  .sidebar-foot { border-top: 1px solid var(--border) !important; padding: 10px !important; }
+  .sidebar-foot .tab-btn { min-height: 44px; font-size: 14px; }
+  .tab-btn.promo-btn { border: 1px solid var(--accent); color: var(--accent); margin-bottom: 6px; font-weight: 600; }
+  .tab-btn.promo-btn:hover { background: rgba(232,255,71,0.08); }
+  .menu-btn {
+    flex: 0 0 44px; width: 44px; height: 44px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--border2); background: var(--surface2); color: var(--text);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  }
+  .menu-btn:hover { background: #2a2a2a; }
+  body { padding-bottom: 60px !important; }
+
+  /* ── STOCK: círculo de unidades y costo con detalle ── */
+  .stock-circle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--accent);
+    color: var(--accent); font-weight: 700; font-size: 15px;
+  }
+  .costo-btn {
+    background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 4px 0;
+    text-decoration: underline dotted; text-underline-offset: 4px; min-height: 32px;
+  }
+  .costo-prom { font-size: 10px; color: var(--text3); }
+  #costo-detalle-overlay {
+    position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.7);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  #costo-detalle-overlay .cd-box {
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 14px;
+    padding: 20px; width: 100%; max-width: 460px; max-height: 88vh; overflow: auto;
+  }
+
+  /* ══ DISEÑO NUEVO: negro + amarillo, 5 secciones ══ */
+  :root { --accent:#F2C200; --accent2:#c9a000; --bg:#0B0B0B; }
+  body { font-family:'Archivo','DM Sans',sans-serif; }
+  .main-topbar { justify-content:flex-start; gap:14px; flex-wrap:nowrap; padding:18px 24px; }
+  .main-topbar .header-actions { margin-left:auto; }
+  .brand { font-weight:800; font-size:22px; letter-spacing:4px; }
+  .page-title { font-family:inherit; font-weight:800; font-size:40px; letter-spacing:1px; text-transform:uppercase; margin:22px 32px 0; }
+  .nav-tabs .tab-btn i { display:none !important; }
+  .nav-tabs .tab-btn span { text-transform:uppercase; letter-spacing:1px; font-weight:800; }
+  .sidebar-foot .tab-btn span { text-transform:uppercase; letter-spacing:1px; font-weight:800; }
+  .sidebar-foot .tab-btn i { display:none; }
+  .sidebar-logo .logo-main { font-family:inherit; font-weight:800; font-size:20px; letter-spacing:3px; text-transform:uppercase; }
+  .sidebar-logo .logo-sub, #last-updated-badge, .sidebar-logo .logo-main + span { display:none !important; }
+  .tab-btn.promo-btn i { display:inline-block !important; }
+  #tab-stock .tab-toolbar-right, #stock-tn-filter, #stock-tn-summary, #stock-view-controls { display:none !important; }
+  button.stock-circle { background:transparent; cursor:pointer; font-family:inherit; }
+  button.stock-circle:hover { background:var(--accent); color:#0B0B0B; }
+  .cell-stack { display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+  .ctrl-btn { display:flex; align-items:center; gap:10px; background:transparent; border:0; padding:0; min-height:44px; cursor:pointer; text-align:left; font-family:inherit; }
+  .ctrl-btn .ctrl-box { width:38px; height:38px; box-sizing:border-box; border-radius:8px; border:2px solid currentColor; display:flex; align-items:center; justify-content:center; }
+  .ctrl-btn .ctrl-txt { display:flex; flex-direction:column; font-size:12px; line-height:1.3; }
+  .ctrl-btn .ctrl-txt small { color:var(--text2); font-size:11px; }
+  .tabla-talles th, .tabla-talles td { border-bottom:1px solid var(--border); text-align:center; padding:10px 12px; }
+  .tabla-talles th:first-child { text-align:left; }
+  #encargues-filter-controls { display:flex; flex-wrap:wrap; height:auto; gap:4px; }
+  #encargues-filter-controls .view-btn { white-space:nowrap; width:auto; height:auto; padding:7px 12px; }
+  .ctrl-ok { color:var(--green); } .ctrl-rev { color:var(--orange); }
+  @media (max-width:540px) {
+    .main-topbar { padding:12px 14px; }
+    .page-title { font-size:30px; margin:16px 14px 0; }
+    #tab-stock .table-wrap { overflow-x:visible !important; }
+    #tab-stock table, #tab-stock tbody, #tab-stock tr, #tab-stock td { display:block; width:auto !important; min-width:0 !important; max-width:100%; box-sizing:border-box; }
+    #tab-stock thead { display:none; }
+    #tab-stock tr.stock-row { border-bottom:1px solid var(--border); padding:10px 2px; }
+    #tab-stock td { border:0 !important; padding:6px 12px !important; text-align:left !important; }
+    #tab-stock td.stock-name { font-size:16px; }
+    #tab-stock td[data-label] { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:34px; }
+    #tab-stock td[data-label]::before { content:attr(data-label); font-size:11px; letter-spacing:1.5px; color:var(--text3); font-weight:600; }
+    #tab-stock .cell-stack { align-items:flex-end; }
+  }
+
+  @media (min-width:541px) and (max-width:900px) {
+    .main-topbar { padding:8px 14px; }
+    .page-title { font-size:26px; margin:10px 14px 0; }
+    #tab-stock td { padding:8px 8px !important; font-size:12px; }
+    #tab-stock th { padding:8px 8px !important; font-size:10px; }
+    #tab-stock td.stock-name { font-size:13px; }
+  }
 </style>
 </head>
 <body>
@@ -1371,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.23 · 10/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.37 · 10/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1398,37 +1519,37 @@
 
   <nav class="nav-tabs">
     <button class="tab-btn active" onclick="showTab('tab-stock', this)"><i class="ti ti-package"></i><span>Stock</span></button>
-    <button class="tab-btn" onclick="showTab('tab-inicio', this)"><i class="ti ti-home"></i><span>Inicio</span></button>
-    <button class="tab-btn" onclick="showTab('tab-resumen', this)"><i class="ti ti-layout-dashboard"></i><span>Resumen</span></button>
-    <button class="tab-btn" onclick="showTab('tab-proveedores', this)"><i class="ti ti-building-store"></i><span>Proveedores</span></button>
-    <button class="tab-btn" onclick="showTab('tab-pedidos', this)"><i class="ti ti-list-numbers"></i><span>Pedidos</span></button>
     <button class="tab-btn" onclick="showTab('tab-encargues', this)"><i class="ti ti-hourglass"></i><span>Encargues</span><span class="badge orange" id="nav-encargues-badge" style="display:none;"></span></button>
+    <button class="tab-btn" onclick="showTab('tab-pedidos', this)"><i class="ti ti-list-numbers"></i><span>Pedidos</span></button>
+    <button class="tab-btn" onclick="showTab('tab-proveedores', this)"><i class="ti ti-building-store"></i><span>Proveedores</span></button>
     <button class="tab-btn" onclick="showTab('tab-ventas', this)"><i class="ti ti-chart-line"></i><span>Ventas</span></button>
-    <button class="tab-btn" onclick="showTab('tab-rotacion', this)"><i class="ti ti-rotate-clockwise"></i><span>Rotación</span></button>
-    <button class="tab-btn" onclick="showTab('tab-estrategia', this)"><i class="ti ti-bulb"></i><span>Estrategia</span></button>
-    <button class="tab-btn" onclick="showTab('tab-gastos', this)"><i class="ti ti-receipt-2"></i><span>Gastos</span></button>
-    <button class="tab-btn" onclick="showTab('tab-informes', this)"><i class="ti ti-report-analytics"></i><span>Informes</span></button>
-    <button class="tab-btn" onclick="showTab('tab-historial', this)"><i class="ti ti-clock-history"></i><span>Historial</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-inicio', this)"><i class="ti ti-home"></i><span>Inicio</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-resumen', this)"><i class="ti ti-layout-dashboard"></i><span>Resumen</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-rotacion', this)"><i class="ti ti-rotate-clockwise"></i><span>Rotación</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-estrategia', this)"><i class="ti ti-bulb"></i><span>Estrategia</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-gastos', this)"><i class="ti ti-receipt-2"></i><span>Gastos</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-informes', this)"><i class="ti ti-report-analytics"></i><span>Informes</span></button>
+    <button class="tab-btn" style="display:none" onclick="showTab('tab-historial', this)"><i class="ti ti-clock-history"></i><span>Historial</span></button>
   </nav>
 
   <div class="sidebar-foot">
+    <button class="tab-btn promo-btn" onclick="toggleMenu(false); abrirSimuladorDescuento();" title="Armar una promo con descuentos sobre productos elegidos"><i class="ti ti-plus"></i><span>CREAR PROMOS</span></button>
     <a class="tab-btn" href="https://www.arca.gob.ar/" target="_blank" rel="noopener" title="Ir a ARCA (ex AFIP) a facturar"><i class="ti ti-file-invoice"></i><span>ARCA</span></a>
     <button class="tab-btn" onclick="openModal('modal-importexport')" title="Importar / Exportar datos"><i class="ti ti-database-import"></i><span>Importar / Exportar</span></button>
   </div>
 </aside>
+<div class="nav-scrim" id="nav-scrim" onclick="toggleMenu(false)"></div>
 
 <!-- MAIN -->
 <div class="main">
 <div class="main-topbar">
-  <h1 id="main-title"><i class="ti ti-package"></i> Stock</h1>
+  <button class="menu-btn" onclick="toggleMenu()" aria-label="Abrir menú" aria-expanded="false" id="menu-btn"><i class="ti ti-menu-2"></i></button>
+  <span class="brand">MAL SACADO</span>
   <div class="header-actions">
     <button class="btn" id="btn-deshacer" onclick="deshacerCambio()" title="Deshacer el último cambio guardado" disabled><i class="ti ti-arrow-back-up"></i><span class="btn-label"> Deshacer</span></button>
-    <button class="btn" onclick="openModal('modal-envio')" title="Registrar gasto de envío"><i class="ti ti-truck"></i><span class="btn-label"> Envío</span></button>
-    <button class="btn" onclick="openModal('modal-venta')"><i class="ti ti-shopping-cart"></i><span class="btn-label"> Venta</span></button>
-    <button class="btn" onclick="openModal('modal-encargue')" title="Registrar un encargue pendiente"><i class="ti ti-hourglass"></i><span class="btn-label"> Encargue</span></button>
-    <button class="btn primary" onclick="openModal('modal-compra')"><i class="ti ti-plus"></i><span class="btn-label"> Compra</span></button>
   </div>
 </div>
+<h1 id="main-title" class="page-title">STOCK</h1>
 
 <!-- ═══════════════════════════════════════
      TAB 0: INICIO
@@ -1682,6 +1803,10 @@
 <div id="tab-pedidos" class="section container">
 
   <div class="tab-toolbar">
+    <div class="tab-toolbar-right" style="order:2;">
+      <button class="btn sm" onclick="openModal('modal-envio')" title="Registrar gasto de envío"><i class="ti ti-truck"></i> Envío</button>
+      <button class="btn primary sm" onclick="openModal('modal-compra')"><i class="ti ti-plus"></i> Cargar pedido</button>
+    </div>
     <div class="tab-toolbar-left">
       <input type="text" class="form-input" style="max-width:260px; font-size:13px;" placeholder="Buscar por número o proveedor..." id="pedidos-search" name="pedidos-search-nofill" autocomplete="off" oninput="renderPedidos()">
     </div>
@@ -1702,7 +1827,7 @@
   <div class="modal" style="max-width:760px;">
     <div class="modal-title">
       <span id="pedido-detalle-titulo">Pedido #0001</span>
-      <button class="modal-close" onclick="closeModal('modal-pedido')"><i class="ti ti-x"></i></button>
+      <button class="modal-close" onclick="volverDePedido()"><i class="ti ti-x"></i></button>
     </div>
     <div style="font-size:12px; color:var(--text3); margin-bottom:14px;" id="pedido-detalle-meta"></div>
 
@@ -1727,10 +1852,17 @@
       <button class="btn sm" onclick="agregarLineaPedido()"><i class="ti ti-plus"></i> Agregar producto a este pedido</button>
     </div>
 
+    <div class="form-row" style="margin-top:16px; max-width:320px;">
+      <label class="form-label">Costo de envío de este pedido ($)</label>
+      <input type="number" class="form-input" id="pedido-envio-total" min="0" placeholder="0" oninput="actualizarResumenPedido()">
+      <div class="hint" style="margin-top:5px;">Si no lo habías puesto, cargalo acá. Se reparte entre las prendas del pedido.</div>
+    </div>
+    <div id="pedido-resumen" style="font-size:13px; margin-top:6px; color:var(--text2);"></div>
+
     <p class="hint" style="margin-top:10px;">El envío total del pedido se reparte de nuevo entre todas las líneas cada vez que guardás, así que si cambiás cantidades o agregás productos, el costo por unidad se recalcula solo.</p>
 
     <div class="form-actions">
-      <button class="btn" onclick="closeModal('modal-pedido')">Cerrar sin guardar</button>
+      <button class="btn" onclick="volverDePedido()">Cerrar sin guardar</button>
       <button class="btn primary" onclick="guardarPedidoDetalle()"><i class="ti ti-device-floppy"></i> Guardar cambios</button>
     </div>
   </div>
@@ -1740,6 +1872,7 @@
      TAB 3: STOCK
 ═══════════════════════════════════════ -->
 <div id="tab-stock" class="section active container">
+  <div id="stock-ventas-warn"></div>
 
   <div class="tab-toolbar">
     <div class="tab-toolbar-left">
@@ -1781,16 +1914,15 @@
           <thead>
             <tr>
               <th>Producto</th>
-              <th>Talles</th>
               <th class="num">Stock</th>
               <th class="num">Costo</th>
               <th class="num">Precio venta</th>
-              <th class="num">Tiendanube</th>
-              <th class="num">Gan. estimada</th>
+              <th class="num">Tienda Nube</th>
+              <th>Control</th>
             </tr>
           </thead>
           <tbody id="stock-tbody">
-            <tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text3);">Sin productos en stock.</td></tr>
+            <tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text3);">Sin productos en stock.</td></tr>
           </tbody>
         </table>
       </div>
@@ -1814,9 +1946,11 @@
         <button class="view-btn active" onclick="setEncargueFilter('todos', this)">Todos</button>
         <button class="view-btn" onclick="setEncargueFilter('proveedor', this)">De proveedores</button>
         <button class="view-btn" onclick="setEncargueFilter('cliente', this)">De clientes</button>
+        <button class="view-btn" onclick="setEncargueFilter('entregar', this)">Falta entregar</button>
       </div>
     </div>
     <div class="tab-toolbar-right">
+      <button class="btn sm" onclick="copiarPlantillaCorreo()" title="Copia el mensaje con los datos que le pedís al cliente para el envío por Correo Argentino"><i class="ti ti-copy"></i> Datos Correo Argentino</button>
       <button class="btn primary sm" onclick="openModal('modal-encargue')"><i class="ti ti-plus"></i> Nuevo encargue</button>
     </div>
   </div>
@@ -1835,6 +1969,11 @@
      TAB 4: VENTAS
 ═══════════════════════════════════════ -->
 <div id="tab-ventas" class="section container">
+
+  <div class="tab-toolbar">
+    <div class="tab-toolbar-left"></div>
+    <div class="tab-toolbar-right"><button class="btn primary sm" onclick="openModal('modal-venta')"><i class="ti ti-plus"></i> Registrar venta</button></div>
+  </div>
 
   <div class="grid-4 mb-6" id="ventas-kpis">
     <div class="metric">
@@ -2319,8 +2458,10 @@
       <input type="text" class="form-input" id="enc-telefono" placeholder="Ej: 291 5xx-xxxx">
     </div>
 
+    <div id="enc-draft"></div>
+
     <div class="form-row">
-      <label class="form-label">Producto</label>
+      <label class="form-label" id="enc-producto-label">Producto</label>
       <div class="autocomplete-wrap">
         <input type="text" class="form-input" id="enc-producto" placeholder="Ej: Camiseta River Suplente 2024" autocomplete="off"
           oninput="acFilter('enc-producto','ac-enc-producto',getProductos)"
@@ -2357,7 +2498,7 @@
     <div class="form-grid-2">
       <div class="form-row">
         <label class="form-label">Cantidad</label>
-        <input type="number" class="form-input" id="enc-cantidad" min="1" value="1">
+        <input type="number" class="form-input" id="enc-cantidad" min="1" value="1" oninput="actualizarResumenSena()">
       </div>
       <div class="form-row" id="enc-costo-row">
         <label class="form-label">Costo unit. estimado ($)</label>
@@ -2367,8 +2508,35 @@
 
     <div class="form-row" id="enc-precio-row">
       <label class="form-label">Precio de venta ($)</label>
-      <input type="number" class="form-input" id="enc-precio" min="0" placeholder="25000">
+      <input type="number" class="form-input" id="enc-precio" min="0" placeholder="25000" oninput="actualizarResumenSena()">
       <div class="hint" style="margin-top:5px;" id="enc-precio-hint">Precio sugerido para cuando quede en stock.</div>
+    </div>
+
+    <div class="form-row" id="enc-desc-row" style="display:none;">
+      <label class="form-label">Descuento (%) (opcional)</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="number" class="form-input" id="enc-desc" min="0" max="100" placeholder="Ej: 5" style="max-width:140px;" oninput="actualizarResumenSena()">
+        <button type="button" class="btn sm" onclick="document.getElementById('enc-desc').value=5; actualizarResumenSena();">5%</button>
+        <button type="button" class="btn sm" onclick="document.getElementById('enc-desc').value=''; actualizarResumenSena();">Quitar</button>
+      </div>
+      <div class="hint" style="margin-top:5px;">Se aplica sobre el total del encargue (ej: 5% por llevar 2 unidades).</div>
+    </div>
+
+    <div class="form-row" id="enc-yapedido-row" style="display:none;">
+      <label style="display:flex; align-items:flex-start; gap:8px; font-size:13px; cursor:pointer;">
+        <input type="checkbox" id="enc-ya-pedido" style="margin-top:3px;">
+        <span>Ya lo cargué en un pedido a un proveedor <span style="color:var(--text3);">(al tocar "Llegó" no se suma de nuevo al stock)</span></span>
+      </label>
+    </div>
+
+    <div class="form-row" id="enc-sena-row" style="display:none;">
+      <label class="form-label">SEÑA (opcional) ($)</label>
+      <input type="number" class="form-input" id="enc-sena" min="0" placeholder="Ej: 15000" oninput="actualizarResumenSena()">
+      <div class="hint" style="margin-top:5px;" id="enc-sena-resumen">Si el cliente dejó seña, cargala y te calculo lo que le falta pagar.</div>
+    </div>
+
+    <div class="form-row">
+      <button type="button" class="btn sm" onclick="agregarItemEncargue()" style="width:100%; justify-content:center; border-style:dashed;"><i class="ti ti-plus"></i> Agregar otro producto a este encargue</button>
     </div>
 
     <div class="form-grid-2">
@@ -2379,6 +2547,69 @@
       <div class="form-row">
         <label class="form-label">Llegada estimada <span style="text-transform:none; letter-spacing:0; color:var(--text3);">(opcional)</span></label>
         <input type="date" class="form-input" id="enc-fecha-estimada">
+      </div>
+    </div>
+
+    <div id="enc-envio-block" style="display:none;">
+      <div class="form-row">
+        <label class="form-label">Envío</label>
+        <select class="form-select" id="enc-envio-tipo" onchange="setEncargueEnvio()">
+          <option value="">Sin definir todavía</option>
+          <option value="bahia">Envío Bahía Blanca</option>
+          <option value="correo">Correo Argentino</option>
+        </select>
+      </div>
+      <div id="enc-envio-bahia" style="display:none;">
+        <div class="form-row">
+          <label class="form-label">Dirección en Bahía Blanca</label>
+          <input type="text" class="form-input" id="enc-bb-direccion" placeholder="Calle, altura, piso/depto y entre qué calles">
+        </div>
+      </div>
+      <div id="enc-envio-correo" style="display:none;">
+        <div class="hint" style="margin-bottom:8px; font-weight:600;">DATOS DEL CLIENTE</div>
+        <div class="form-row">
+          <label class="form-label">Nombre y apellido</label>
+          <input type="text" class="form-input" id="enc-co-nombre">
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label class="form-label">Provincia</label>
+            <input type="text" class="form-input" id="enc-co-provincia">
+          </div>
+          <div class="form-row">
+            <label class="form-label">Localidad</label>
+            <input type="text" class="form-input" id="enc-co-localidad">
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Dirección <span style="text-transform:none; letter-spacing:0; color:var(--text3);">(calle, altura, piso y depto, y entre qué calles)</span></label>
+          <input type="text" class="form-input" id="enc-co-direccion">
+        </div>
+        <div class="form-row">
+          <label class="form-label">¿Domicilio o sucursal de correo?</label>
+          <select class="form-select" id="enc-co-entrega">
+            <option value="Domicilio">Domicilio</option>
+            <option value="Sucursal de correo">Sucursal de correo</option>
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label class="form-label">Código postal</label>
+            <input type="text" class="form-input" id="enc-co-cp" inputmode="numeric">
+          </div>
+          <div class="form-row">
+            <label class="form-label">DNI</label>
+            <input type="text" class="form-input" id="enc-co-dni" inputmode="numeric">
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="form-label">Email</label>
+          <input type="email" class="form-input" id="enc-co-email">
+        </div>
+        <div class="form-row">
+          <label class="form-label">Contacto <span style="text-transform:none; letter-spacing:0; color:var(--text3);">(teléfono / WhatsApp)</span></label>
+          <input type="text" class="form-input" id="enc-co-contacto" inputmode="tel">
+        </div>
       </div>
     </div>
 
@@ -2545,10 +2776,10 @@
 <div class="overlay" id="modal-simulador-descuento">
   <div class="modal" style="max-width:720px;">
     <div class="modal-title">
-      Simulador de descuentos
+      Crear promos
       <button class="modal-close" onclick="closeModal('modal-simulador-descuento')"><i class="ti ti-x"></i></button>
     </div>
-    <div class="hint" style="margin-bottom:16px;">Elegí uno o varios productos y un porcentaje, y mirá cómo quedaría el precio — útil antes de mandar un cupón o armar una promo.</div>
+    <div class="hint" style="margin-bottom:16px;">Elegí uno o varios productos y un porcentaje, y mirá cómo quedaría el precio — útil antes de mandar un cupón o armar una promo. Además te muestra a cuánto cargarlo en Tienda Nube (el precio de la página lleva el 20% extra de transferencia, por eso es más alto que el de transferencia).</div>
 
     <div class="form-row">
       <label class="form-label">Buscar producto</label>
@@ -2581,9 +2812,9 @@
       </div>
       <div class="table-wrap" style="max-height:240px; overflow-y:auto;">
         <table>
-          <thead><tr><th>Producto</th><th>Talle</th><th class="num">Precio actual</th><th class="num">Precio c/desc.</th><th class="num">Gan. actual</th><th class="num">Gan. c/desc.</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Talle</th><th class="num">Transf. actual</th><th class="num">Transf. c/desc.</th><th class="num" style="color:var(--accent);">Tienda Nube: precio normal</th><th class="num" style="color:var(--accent);">Tienda Nube: precio promo a cargar</th><th class="num">Gan. actual</th><th class="num">Gan. c/desc.</th></tr></thead>
           <tbody id="sim-preview-body">
-            <tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>
+            <tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>
           </tbody>
         </table>
       </div>
@@ -2889,6 +3120,7 @@ if (!_raw.encargues) _raw.encargues = [];
 if (!_raw.consultas) _raw.consultas = [];
 if (!_raw.gastos) _raw.gastos = [];
 if (!_raw.combos) _raw.combos = [];
+if (!_raw.ajustesStock) _raw.ajustesStock = [];
 if (!_raw.verificacionesTiendanube) _raw.verificacionesTiendanube = {};
 let DATA = _raw;
 
@@ -3238,6 +3470,7 @@ function productoDeKey(key) {
 // ═══════════════════════════
 // STOCK CALCULATION
 // ═══════════════════════════
+let _ventasSinStock = [];
 function buildStockMap() {
   const map = {};
   DATA.compras.forEach(c => {
@@ -3249,24 +3482,52 @@ function buildStockMap() {
         categoria: c.categoria,
         proveedor: c.proveedor,
         costoUnit: c.costoUnit,
+        costoSuma: 0,
+        costoVaria: false,
         precioVenta: c.precioVenta,
         totalComprado: 0,
         disponible: 0,
+        vendido: 0,
+        ajuste: 0,
         compraIds: [],
         fechaPrimeraCompra: c.fecha,
       };
     }
     map[k].totalComprado += c.cantidad;
     map[k].disponible += c.cantidad;
+    map[k].costoSuma += (c.costoUnit || 0) * c.cantidad;
+    if (c.costoUnit !== map[k].costoUnit) map[k].costoVaria = true;
     map[k].compraIds.push(c.id);
     if (c.fecha < map[k].fechaPrimeraCompra) map[k].fechaPrimeraCompra = c.fecha;
   });
 
+  // Costo promedio ponderado: si compraste el mismo producto a distintos
+  // precios, el costo es el promedio ponderado por unidades (con el envío ya
+  // prorrateado en cada compra). Las ventas ya hechas guardan su propio costo.
+  Object.values(map).forEach(m => {
+    if (m.totalComprado > 0) m.costoUnit = Math.round(m.costoSuma / m.totalComprado);
+  });
+  // Cada venta descuenta del stock de su producto+talle. Si la clave guardada ya no
+  // coincide (por ejemplo se cambió el nombre o el talle se escribió distinto),
+  // se busca el mismo producto+talle sin distinguir mayúsculas ni acentos.
+  const norm = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const sinAsociar = [];
   DATA.ventas.forEach(v => {
-    const k = v.stockKey;
-    if (map[k]) {
-      map[k].disponible -= v.cantidad;
+    let k = v.stockKey;
+    if (!map[k]) {
+      const prod = norm(v.producto || String(k || '').split('__')[0]);
+      const tal = norm(v.talle || String(k || '').split('__')[1]);
+      k = Object.keys(map).find(x => norm(map[x].producto) === prod && norm(map[x].talle) === tal);
     }
+    if (k && map[k]) { map[k].disponible -= v.cantidad; map[k].vendido += v.cantidad; }
+    else sinAsociar.push(v);
+  });
+  _ventasSinStock = sinAsociar;
+  // Correcciones manuales de stock (+/-) hechas desde "Corregir cantidades".
+  (DATA.ajustesStock || []).forEach(a => {
+    let k = a.stockKey;
+    if (!map[k]) k = Object.keys(map).find(x => norm(map[x].producto) === norm(a.producto) && norm(map[x].talle) === norm(a.talle));
+    if (k && map[k]) { map[k].disponible += a.delta; map[k].ajuste += a.delta; }
   });
   return map;
 }
@@ -3300,7 +3561,9 @@ function buildStockPorProducto() {
     p.ganPot = p.talles.reduce((s, t) => s + Math.max(0, t.disponible) * (t.precioVenta - t.costoUnit), 0);
     // Precio/costo representativos (el del primer talle) para mostrar un valor único en el renglón.
     p.precioVenta = p.talles[0].precioVenta;
-    p.costoUnit = p.talles[0].costoUnit;
+    const cantTot = p.talles.reduce((a, t) => a + t.totalComprado, 0);
+    p.costoUnit = cantTot > 0 ? Math.round(p.talles.reduce((a, t) => a + t.costoSuma, 0) / cantTot) : p.talles[0].costoUnit;
+    p.costoVaria = p.talles.some(t => t.costoVaria) || new Set(p.talles.map(t => t.costoUnit)).size > 1;
     p.precioVariable = new Set(p.talles.map(t => t.precioVenta)).size > 1;
   });
   return porProducto;
@@ -3322,6 +3585,7 @@ function estadoVerificacionTN(p) {
   const v = getVerificacionTN(p.producto);
   if (!v) return 'pendiente';
   if (v.stock !== p.disponible || v.precio !== p.precioVenta) return 'cambio';
+  if (v.talles && p.talles.some(t => (v.talles[t.talle] || 0) !== Math.max(0, t.disponible))) return 'cambio';
   return 'ok';
 }
 
@@ -3343,7 +3607,8 @@ function toggleVerificacionTN(productoEncoded, event) {
     DATA.verificacionesTiendanube[producto] = {
       fecha: new Date().toISOString(),
       stock: p.disponible,
-      precio: p.precioVenta
+      precio: p.precioVenta,
+      talles: Object.fromEntries(p.talles.map(t => [t.talle, Math.max(0, t.disponible)]))
     };
   }
   save();
@@ -3450,6 +3715,37 @@ function renderPedidos() {
 let _pedidoAbierto = null;
 let _pedidoNuevaLineaCount = 0;
 
+let _provAbierto = null;          // proveedor desde el que se abrió el pedido (para volver)
+let _pedidoDesdeProveedor = null;
+
+function abrirPedidoDesdeProveedor(numero) {
+  _pedidoDesdeProveedor = _provAbierto;
+  closeModal('modal-proveedor');
+  abrirPedido(numero);
+}
+
+function volverDePedido() {
+  closeModal('modal-pedido');
+  if (_pedidoDesdeProveedor) {
+    const n = _pedidoDesdeProveedor;
+    _pedidoDesdeProveedor = null;
+    openProveedorDetail(n);
+  }
+}
+
+function actualizarResumenPedido() {
+  const el = document.getElementById('pedido-resumen');
+  if (!el) return;
+  let costo = 0;
+  document.querySelectorAll('#pedido-detalle-tbody tr').forEach(f => {
+    const c = parseInt(f.querySelector('[data-field="cantidad"]')?.value) || 0;
+    const u = parseFloat(f.querySelector('[data-field="costoUnitSinEnvio"]')?.value) || 0;
+    costo += c * u;
+  });
+  const envio = parseFloat(document.getElementById('pedido-envio-total').value) || 0;
+  el.innerHTML = `Productos: <strong>${fmtMoney(costo)}</strong> · Envío: <strong>${fmtMoney(envio)}</strong> · Total del pedido: <strong style="color:var(--text);">${fmtMoney(costo + envio)}</strong>`;
+}
+
 function abrirPedido(numero) {
   const pedidos = getPedidos();
   const p = pedidos.find(x => x.numero === numero);
@@ -3459,12 +3755,15 @@ function abrirPedido(numero) {
   document.getElementById('pedido-detalle-titulo').textContent = 'Pedido ' + fmtPedidoNumero(p.numero);
   document.getElementById('pedido-detalle-meta').innerHTML = `Proveedor: <strong>${p.proveedor}</strong> · Fecha: <strong>${fmtDate(p.fecha)}</strong>${p.notas ? ' · Notas: ' + p.notas : ''}`;
   pintarLineasPedido(p.lineas);
+  document.getElementById('pedido-envio-total').value = Math.round(p.lineas.reduce((s,l) => s + (l.envioPorUnidad || 0) * l.cantidad, 0)) || '';
+  actualizarResumenPedido();
   openModal('modal-pedido');
 }
 
 function pintarLineasPedido(lineas) {
   const tbody = document.getElementById('pedido-detalle-tbody');
   tbody.innerHTML = lineas.map(l => filaPedidoHTML(l.id, l)).join('');
+  tbody.oninput = actualizarResumenPedido;
 }
 
 function filaPedidoHTML(rowId, l) {
@@ -3514,6 +3813,7 @@ function agregarLineaPedido() {
   const tempId = 'nueva-' + _pedidoNuevaLineaCount;
   const tbody = document.getElementById('pedido-detalle-tbody');
   tbody.insertAdjacentHTML('beforeend', filaPedidoHTML(tempId, null));
+  actualizarResumenPedido();
 }
 
 function guardarPedidoDetalle() {
@@ -3539,8 +3839,8 @@ function guardarPedidoDetalle() {
   if (huboError) { alert('Completá producto y cantidad en todas las filas (o quitalas si no las necesitás).'); return; }
   if (nuevasLineas.length === 0) { alert('El pedido tiene que tener al menos un producto. Si querés borrarlo entero, eliminá cada línea desde Historial.'); return; }
 
-  // Envío total del pedido (lo que realmente se pagó), sale de las líneas ORIGINALES antes de esta edición
-  const envioTotalPedido = _pedidoAbierto.lineas.reduce((s,l) => s + (l.envioPorUnidad || 0) * l.cantidad, 0);
+  // Envío total del pedido (lo que realmente se pagó): ahora se puede editar o agregar desde el campo del detalle
+  const envioTotalPedido = parseFloat(document.getElementById('pedido-envio-total').value) || 0;
   const costoTotalSinEnvio = nuevasLineas.reduce((s,l) => s + l.costoUnitSinEnvio * l.cantidad, 0);
 
   // Quitamos del array global las líneas viejas de este pedido; las reconstruimos todas
@@ -3573,6 +3873,11 @@ function guardarPedidoDetalle() {
   save();
   closeModal('modal-pedido');
   renderAll();
+  if (_pedidoDesdeProveedor) {
+    const n = _pedidoDesdeProveedor;
+    _pedidoDesdeProveedor = null;
+    openProveedorDetail(n);
+  }
 }
 
 
@@ -3812,7 +4117,169 @@ document.querySelectorAll('.overlay').forEach(o => {
 // ═══════════════════════════
 // TABS
 // ═══════════════════════════
+function abrirStockTalles(productoEncoded, event, editar) {
+  if (event) { event.stopPropagation(); event.preventDefault(); }
+  const producto = decodeURIComponent(productoEncoded);
+  const p = buildStockPorProducto()[producto];
+  if (!p) return;
+  const v = getVerificacionTN(producto);
+  const filas = p.talles.map((t, i) => {
+    const app = Math.max(0, t.disponible);
+    const tn = v && v.talles ? (v.talles[t.talle] || 0) : null;
+    const ok = tn !== null && tn === app;
+    const celdaApp = editar
+      ? `<input type="number" id="aj-stock-${i}" class="form-input" value="${t.disponible}" style="width:76px; text-align:center; padding:6px 8px; margin:0 auto;">`
+      : app;
+    return `<tr><th scope="row" style="text-align:left; padding:10px 12px;">${t.talle}</th>
+      <td style="text-align:center; padding:10px 12px;">${celdaApp}</td>
+      <td style="text-align:center; padding:10px 12px;">${tn === null ? '—' : tn}</td>
+      <td style="text-align:center; padding:10px 12px; font-size:12px; font-weight:800; color:${ok ? 'var(--green)' : 'var(--orange)'};">${ok ? 'OK' : 'REVISAR'}</td></tr>`;
+  }).join('');
+  const ajustes = (DATA.ajustesStock || []).filter(a => a.producto === producto);
+  const histHtml = (!editar && ajustes.length) ? `<div style="margin-top:12px; font-size:12px; color:var(--text3);">
+      <div style="letter-spacing:1px; margin-bottom:4px;">CORRECCIONES HECHAS</div>
+      ${ajustes.map(a => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0;"><span>${fmtDate(a.fecha)} · Talle ${a.talle}: <strong style="color:var(--text);">${a.delta > 0 ? '+' : ''}${a.delta}</strong></span><button type="button" class="btn-icon" style="width:26px; height:26px;" title="Deshacer esta corrección" onclick="borrarAjusteStock(${a.id}, '${productoEncoded}')"><i class="ti ti-x"></i></button></div>`).join('')}
+    </div>` : '';
+  const pie = editar
+    ? `<div style="font-size:12px; color:var(--text3); margin-bottom:10px;">Poné la cantidad que realmente tenés de cada talle. La app guarda la diferencia como una corrección (no toca las compras ni las ventas).</div>
+       <div style="display:flex; gap:8px; justify-content:flex-end;">
+         <button class="btn" onclick="abrirStockTalles('${productoEncoded}')">Cancelar</button>
+         <button class="btn primary" onclick="guardarAjusteStock('${productoEncoded}')"><i class="ti ti-device-floppy"></i> Guardar corrección</button>
+       </div>`
+    : `<div style="font-size:12px; color:var(--text3); line-height:1.4; margin-bottom:10px;">Para vender, registrá la venta en VENTAS. Para sumar stock, cargá un pedido en PEDIDOS. Si no coinciden, mirá el origen para corregir el pedido, o ajustá la cantidad acá.</div>
+       <div style="display:flex; gap:8px; flex-wrap:wrap;">
+         <button class="btn sm" onclick="abrirDetalleCosto('${productoEncoded}')"><i class="ti ti-route"></i> Ver origen (proveedor y pedido)</button>
+         <button class="btn sm" onclick="abrirStockTalles('${productoEncoded}', null, true)"><i class="ti ti-adjustments"></i> Corregir cantidades</button>
+       </div>${histHtml}`;
+  const old = document.getElementById('costo-detalle-overlay');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'costo-detalle-overlay';
+  el.innerHTML = `<div class="cd-box" role="dialog" aria-modal="true" style="max-width:440px;">
+    <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:12px;">
+      <div><div style="font-size:11px; letter-spacing:1.5px; color:var(--text3);">STOCK POR TALLE</div>
+      <div style="font-weight:800; font-size:17px; margin-top:4px; line-height:1.3;">${p.producto}</div></div>
+      <button class="btn" onclick="document.getElementById('costo-detalle-overlay').remove()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <table class="tabla-talles" style="width:100%; border-collapse:collapse; margin-bottom:12px;">
+      <thead><tr style="font-size:11px; color:var(--text3); letter-spacing:1px;"><th style="text-align:left; padding:8px 12px;">TALLE</th><th>${editar ? 'REAL' : 'APP'}</th><th>TIENDA</th><th>ESTADO</th></tr></thead>
+      <tbody>${filas}</tbody>
+    </table>
+    ${pie}
+  </div>`;
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  document.body.appendChild(el);
+}
+
+function guardarAjusteStock(productoEncoded) {
+  const producto = decodeURIComponent(productoEncoded);
+  const p = buildStockPorProducto()[producto];
+  if (!p) return;
+  DATA.ajustesStock = DATA.ajustesStock || [];
+  let cambios = 0;
+  p.talles.forEach((t, i) => {
+    const el = document.getElementById('aj-stock-' + i);
+    if (!el || el.value === '') return;
+    const real = parseInt(el.value);
+    if (isNaN(real) || real < 0) return;
+    const delta = real - t.disponible;
+    if (delta === 0) return;
+    DATA.ajustesStock.push({ id: Date.now() + i, stockKey: `${t.producto}__${t.talle}`, producto: t.producto, talle: t.talle, delta, fecha: today(), motivo: 'Corrección manual' });
+    cambios++;
+  });
+  if (cambios) { save(); renderAll(); }
+  abrirStockTalles(productoEncoded);
+}
+
+function borrarAjusteStock(id, productoEncoded) {
+  if (!confirm('¿Deshacer esta corrección? El stock vuelve al valor anterior.')) return;
+  DATA.ajustesStock = (DATA.ajustesStock || []).filter(a => a.id !== id);
+  save();
+  renderAll();
+  abrirStockTalles(productoEncoded);
+}
+
+function abrirDetalleCosto(productoEncoded, event) {
+  if (event) { event.stopPropagation(); event.preventDefault(); }
+  const producto = decodeURIComponent(productoEncoded);
+  const p = buildStockPorProducto()[producto];
+  if (!p) return;
+  const compras = DATA.compras.filter(c => c.producto === producto)
+    .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0) || compararTalles(a.talle, b.talle));
+  const filasTalle = p.talles.map(t => `<tr>
+      <th scope="row" style="text-align:left; padding:6px 8px;">${t.talle}</th>
+      <td style="text-align:center;">${t.totalComprado}</td>
+      <td style="text-align:center;">${t.vendido || 0}</td>
+      <td style="text-align:center;">${t.ajuste ? (t.ajuste > 0 ? '+' : '') + t.ajuste : '—'}</td>
+      <td style="text-align:center; font-weight:800; color:var(--accent);">${t.disponible}</td></tr>`).join('');
+  const filas = compras.map(c => {
+    const envioU = c.envioPorUnidad || 0;
+    const sinEnvio = c.costoUnitSinEnvio != null ? c.costoUnitSinEnvio : (c.costoUnit - envioU);
+    const num = c.pedidoNumero;
+    return `
+    <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start;">
+        <div>
+          <strong>${c.proveedor || 'Sin proveedor'}</strong>
+          <div style="color:var(--text3); font-size:12px; margin-top:2px;">${fmtDate(c.fecha)}${num ? ' · Pedido ' + fmtPedidoNumero(num) : ''}</div>
+        </div>
+        <strong style="white-space:nowrap;">${c.cantidad} u. · Talle ${c.talle}</strong>
+      </div>
+      <div style="color:var(--text2); font-size:12px; margin-top:6px; line-height:1.5;">
+        Camiseta ${fmtMoney(sinEnvio)} + envío ${fmtMoney(envioU)} = <strong style="color:var(--text);">${fmtMoney(c.costoUnit)}</strong> c/u<br>
+        Pagaste ${fmtMoney(sinEnvio * c.cantidad)} + ${fmtMoney(envioU * c.cantidad)} de envío = <strong style="color:var(--text);">${fmtMoney(c.costoUnit * c.cantidad)}</strong>
+      </div>
+      ${num ? `<button type="button" class="btn sm" style="margin-top:8px;" onclick="document.getElementById('costo-detalle-overlay').remove(); abrirPedido(${num})"><i class="ti ti-pencil"></i> Ver / editar este pedido</button>`
+            : `<div style="font-size:11px; color:var(--text3); margin-top:6px;">${c.reservadoPara ? 'Entró al tocar "Llegó" en un encargue (no viene de un pedido a proveedor).' : 'Cargada directo al stock (sin pedido).'}</div>
+               <button type="button" class="btn sm" style="margin-top:8px;" onclick="eliminarCompraDesdeOrigen(${c.id}, '${productoEncoded}')"><i class="ti ti-trash"></i> Eliminar esta compra</button>`}
+    </div>`;
+  }).join('');
+  const old = document.getElementById('costo-detalle-overlay');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'costo-detalle-overlay';
+  el.innerHTML = `<div class="cd-box" role="dialog" aria-modal="true" style="max-height:88vh; overflow:auto;">
+    <div style="display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:10px;">
+      <div><div style="font-size:11px; letter-spacing:1.5px; color:var(--text3);">ORIGEN DEL STOCK Y COSTO</div>
+      <div style="font-weight:700; margin-top:4px;">${p.producto}</div></div>
+      <button class="btn" onclick="document.getElementById('costo-detalle-overlay').remove()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div style="font-size:28px; font-weight:700; margin-bottom:12px;">${fmtMoney(p.costoUnit)}</div>
+    <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:14px;">
+      <thead><tr style="font-size:10px; color:var(--text3); letter-spacing:1px;"><th style="text-align:left; padding:6px 8px;">TALLE</th><th>COMPRADAS</th><th>VENDIDAS</th><th>CORRECC.</th><th>QUEDAN</th></tr></thead>
+      <tbody>${filasTalle}</tbody>
+    </table>
+    <div style="font-size:11px; letter-spacing:1.5px; color:var(--text3); margin-bottom:8px;">COMPRAS (PROVEEDOR Y PEDIDO)</div>
+    ${filas || '<div style="color:var(--text3); font-size:13px;">Todavía no hay compras cargadas.</div>'}
+    <div style="font-size:12px; color:var(--text3); line-height:1.4;">Si las cantidades no cierran, abrí el pedido que corresponde y corregí la cantidad, el costo o el envío ahí. Costo = promedio ponderado por unidades, con el envío repartido en cada compra. Las ventas ya hechas conservan el costo que tenían ese día.</div>
+  </div>`;
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  document.body.appendChild(el);
+}
+
+function eliminarCompraDesdeOrigen(id, productoEncoded) {
+  const c = DATA.compras.find(x => x.id === id);
+  if (!c) return;
+  if (!confirm(`¿Eliminar esta compra (${c.cantidad} u. talle ${c.talle} · ${c.proveedor || 'sin proveedor'})? Se descuenta del stock.`)) return;
+  DATA.compras = DATA.compras.filter(x => x.id !== id);
+  save();
+  renderAll();
+  abrirDetalleCosto(productoEncoded);
+}
+
+function toggleMenu(force) {
+  const sb = document.querySelector('.sidebar');
+  const sc = document.getElementById('nav-scrim');
+  const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+  sb.classList.toggle('open', open);
+  if (sc) sc.classList.toggle('open', open);
+  const mb = document.getElementById('menu-btn');
+  if (mb) mb.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
+
 function showTab(id, btn) {
+  toggleMenu(false);
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -3823,11 +4290,8 @@ function showTab(id, btn) {
 
   const title = document.getElementById('main-title');
   if (title) {
-    const icon = btn.querySelector('i');
     const label = btn.querySelector('span');
-    if (icon && label) {
-      title.innerHTML = `<i class="${icon.className}"></i> ${label.textContent}`;
-    }
+    if (label) title.textContent = label.textContent;
   }
 
   renderAll();
@@ -4073,6 +4537,12 @@ function venderDesdeStock(key) {
 // ENCARGUES (compras a proveedores o pedidos de clientes que aún no llegaron)
 // ═══════════════════════════
 let encargueFilter = 'todos';
+const encAbiertos = new Set();
+function toggleEncDetalle(id) {
+  const k = String(id);
+  if (encAbiertos.has(k)) encAbiertos.delete(k); else encAbiertos.add(k);
+  renderEncargues();
+}
 
 function setEncargueTipo(tipo) {
   document.getElementById('enc-tipo').value = tipo;
@@ -4085,9 +4555,151 @@ function setEncargueTipo(tipo) {
   quienInput.onfocus = () => acFilter('enc-quien','ac-enc-quien', tipo === 'proveedor' ? getProveedores : getClientes);
   document.getElementById('enc-costo-row').style.display = tipo === 'proveedor' ? 'block' : 'none';
   document.getElementById('enc-telefono-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-envio-block').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-sena-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-desc-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  document.getElementById('enc-yapedido-row').style.display = tipo === 'cliente' ? 'block' : 'none';
+  actualizarResumenSena();
   document.getElementById('enc-precio-hint').textContent = tipo === 'proveedor'
     ? 'Precio sugerido para cuando quede en stock.'
     : 'Precio ya acordado con el cliente.';
+}
+
+// ── Varios productos por encargue + datos de envío ──
+let encDraft = [];
+
+function encItems(e) {
+  if (e.items && e.items.length) return e.items;
+  return [{ producto: e.producto, categoria: e.categoria, talle: e.talle, cantidad: e.cantidad, costoUnit: e.costoUnit || 0, precioVenta: e.precioVenta || 0 }];
+}
+
+function encTotales(items, descuentoPct, sena) {
+  const sub = items.reduce((t, i) => t + (i.precioVenta || 0) * (i.cantidad || 0), 0);
+  const pct = Math.min(Math.max(parseFloat(descuentoPct) || 0, 0), 100);
+  const desc = Math.round(sub * pct / 100);
+  const total = sub - desc;
+  return { sub, pct, desc, total, sena: sena || 0, falta: Math.max(total - (sena || 0), 0) };
+}
+
+function actualizarResumenSena() {
+  const el = document.getElementById('enc-sena-resumen');
+  if (!el) return;
+  const sena = parseFloat(document.getElementById('enc-sena').value) || 0;
+  const pct = parseFloat(document.getElementById('enc-desc').value) || 0;
+  const items = [...encDraft];
+  const actual = leerItemEncargue();
+  if (actual) items.push(actual);
+  const t = encTotales(items, pct, sena);
+  if (!sena && !pct) { el.textContent = 'Si el cliente dejó seña, cargala y te calculo lo que le falta pagar.'; return; }
+  if (!t.sub) { el.textContent = 'Completá el precio de venta para calcular lo que falta pagar.'; return; }
+  el.innerHTML = `Subtotal ${fmtMoney(t.sub)}` + (t.pct ? ` − descuento ${t.pct}% (${fmtMoney(t.desc)}) = total <strong>${fmtMoney(t.total)}</strong>` : '') + (sena ? ` − seña ${fmtMoney(sena)} = <strong>le falta pagar ${fmtMoney(t.falta)}</strong>` : '');
+}
+
+function leerItemEncargue() {
+  const producto = document.getElementById('enc-producto').value.trim();
+  if (!producto) return null;
+  return {
+    producto,
+    categoria: document.getElementById('enc-categoria').value,
+    talle: document.getElementById('enc-talle').value.trim() || 'Único',
+    cantidad: parseInt(document.getElementById('enc-cantidad').value) || 0,
+    costoUnit: parseFloat(document.getElementById('enc-costo').value) || 0,
+    precioVenta: parseFloat(document.getElementById('enc-precio').value) || 0
+  };
+}
+
+function limpiarItemEncargue() {
+  ['enc-producto','enc-talle','enc-costo','enc-precio'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('enc-cantidad').value = 1;
+  document.getElementById('enc-categoria').value = 'camiseta';
+}
+
+function agregarItemEncargue() {
+  const it = leerItemEncargue();
+  if (!it) { alert('Completá el nombre del producto antes de agregar otro.'); return; }
+  if (it.cantidad < 1) { alert('La cantidad tiene que ser al menos 1.'); return; }
+  encDraft.push(it);
+  limpiarItemEncargue();
+  renderEncDraft();
+  actualizarResumenSena();
+  document.getElementById('enc-producto').focus();
+}
+
+function quitarItemEncargue(i) {
+  encDraft.splice(i, 1);
+  renderEncDraft();
+  actualizarResumenSena();
+}
+
+function renderEncDraft() {
+  const el = document.getElementById('enc-draft');
+  if (!el) return;
+  if (!encDraft.length) { el.innerHTML = ''; document.getElementById('enc-producto-label').textContent = 'Producto'; return; }
+  document.getElementById('enc-producto-label').textContent = 'Otro producto';
+  el.innerHTML = `<div style="border:1px dashed var(--border2); border-radius:10px; padding:10px 12px; margin-bottom:14px;">
+    <div class="hint" style="margin-bottom:6px;">Productos de este encargue:</div>
+    ${encDraft.map((it, i) => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; padding:4px 0;">
+      <span>${it.producto} <span style="color:var(--text3);">— Talle ${it.talle} × ${it.cantidad}${it.precioVenta ? ' · ' + fmtMoney(it.precioVenta) : ''}</span></span>
+      <button type="button" class="btn-icon" onclick="quitarItemEncargue(${i})" title="Quitar"><i class="ti ti-x"></i></button>
+    </div>`).join('')}
+  </div>`;
+}
+
+function setEncargueEnvio() {
+  const t = document.getElementById('enc-envio-tipo').value;
+  document.getElementById('enc-envio-bahia').style.display = t === 'bahia' ? 'block' : 'none';
+  document.getElementById('enc-envio-correo').style.display = t === 'correo' ? 'block' : 'none';
+}
+
+const ENC_ENVIO_CAMPOS = { 'enc-co-nombre':'nombre', 'enc-co-provincia':'provincia', 'enc-co-localidad':'localidad', 'enc-co-direccion':'direccion', 'enc-co-cp':'cp', 'enc-co-dni':'dni', 'enc-co-email':'email', 'enc-co-contacto':'contacto' };
+
+function leerEnvioEncargue() {
+  const t = document.getElementById('enc-envio-tipo').value;
+  if (t === 'bahia') return { tipo: 'bahia', direccion: document.getElementById('enc-bb-direccion').value.trim() };
+  if (t === 'correo') {
+    const o = { tipo: 'correo', entrega: document.getElementById('enc-co-entrega').value };
+    Object.entries(ENC_ENVIO_CAMPOS).forEach(([id, k]) => { o[k] = document.getElementById(id).value.trim(); });
+    return o;
+  }
+  return null;
+}
+
+function cargarEnvioEncargue(env) {
+  document.getElementById('enc-envio-tipo').value = env ? env.tipo : '';
+  document.getElementById('enc-bb-direccion').value = env && env.tipo === 'bahia' ? (env.direccion || '') : '';
+  Object.entries(ENC_ENVIO_CAMPOS).forEach(([id, k]) => { document.getElementById(id).value = env && env.tipo === 'correo' ? (env[k] || '') : ''; });
+  document.getElementById('enc-co-entrega').value = env && env.tipo === 'correo' && env.entrega ? env.entrega : 'Domicilio';
+  setEncargueEnvio();
+}
+
+// Mensaje en blanco para pegarle al cliente en el chat y que complete sus datos.
+function copiarPlantillaCorreo() {
+  const txt = [
+    'DATOS DEL CLIENTE',
+    'Nombre y Apellido:',
+    'Provincia:',
+    'Localidad:',
+    'Dirección (calle, altura, piso y depto, y entre que calles) ACLARAR SI ES DOMICILIO O SUCURSAL DE CORREO:',
+    'Código Postal:',
+    'Email:',
+    'Contacto:',
+    'DNI:'
+  ].join('\n');
+  const ok = () => alert('Mensaje copiado. Pegalo en el chat del cliente.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => prompt('Copiá el mensaje:', txt));
+  else prompt('Copiá el mensaje:', txt);
+}
+
+function copiarDatosEnvio(id) {
+  const e = DATA.encargues.find(x => String(x.id) === String(id));
+  if (!e || !e.envio) return;
+  const v = e.envio;
+  const txt = v.tipo === 'correo'
+    ? `DATOS DEL CLIENTE\nNombre y Apellido: ${v.nombre}\nProvincia: ${v.provincia}\nLocalidad: ${v.localidad}\nDirección (${v.entrega}): ${v.direccion}\nCódigo Postal: ${v.cp}\nEmail: ${v.email}\nContacto: ${v.contacto || ''}\nDNI: ${v.dni}`
+    : `Envío Bahía Blanca\nCliente: ${e.quien}\nDirección: ${v.direccion}`;
+  const ok = () => alert('Datos copiados.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => prompt('Copiá los datos:', txt));
+  else prompt('Copiá los datos:', txt);
 }
 
 function getClientes() {
@@ -4095,17 +4707,21 @@ function getClientes() {
 }
 
 function resetModalEncargue() {
-  ['enc-quien','enc-telefono','enc-producto','enc-talle','enc-costo','enc-precio','enc-notas'].forEach(id => {
+  ['enc-quien','enc-telefono','enc-producto','enc-talle','enc-costo','enc-precio','enc-notas','enc-sena','enc-desc'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
   document.getElementById('enc-edit-id').value = '';
+  document.getElementById('enc-ya-pedido').checked = false;
   document.getElementById('modal-encargue-title').textContent = 'Registrar encargue';
   document.querySelector('#modal-encargue .btn.primary').innerHTML = '<i class="ti ti-hourglass"></i> Registrar encargue';
   document.getElementById('enc-cantidad').value = 1;
   document.getElementById('enc-categoria').value = 'camiseta';
   document.getElementById('enc-fecha-pedido').value = today();
   document.getElementById('enc-fecha-estimada').value = '';
+  encDraft = [];
+  renderEncDraft();
+  cargarEnvioEncargue(null);
   setEncargueTipo('proveedor');
 }
 
@@ -4119,15 +4735,24 @@ function editarEncargue(id) {
   setEncargueTipo(e.tipo);
   document.getElementById('enc-quien').value = e.quien || '';
   document.getElementById('enc-telefono').value = e.telefono || '';
-  document.getElementById('enc-producto').value = e.producto || '';
-  document.getElementById('enc-categoria').value = e.categoria || 'camiseta';
-  document.getElementById('enc-talle').value = e.talle || '';
-  document.getElementById('enc-cantidad').value = e.cantidad || 1;
-  document.getElementById('enc-costo').value = e.costoUnit || '';
-  document.getElementById('enc-precio').value = e.precioVenta || '';
+  const itemsEd = encItems(e).map(i => ({ ...i }));
+  const ultimo = itemsEd.pop();
+  encDraft = itemsEd;
+  renderEncDraft();
+  document.getElementById('enc-producto').value = ultimo.producto || '';
+  document.getElementById('enc-categoria').value = ultimo.categoria || 'camiseta';
+  document.getElementById('enc-talle').value = ultimo.talle || '';
+  document.getElementById('enc-cantidad').value = ultimo.cantidad || 1;
+  document.getElementById('enc-costo').value = ultimo.costoUnit || '';
+  document.getElementById('enc-precio').value = ultimo.precioVenta || '';
+  cargarEnvioEncargue(e.envio || null);
   document.getElementById('enc-fecha-pedido').value = e.fechaPedido || today();
   document.getElementById('enc-fecha-estimada').value = e.fechaEstimada || '';
   document.getElementById('enc-notas').value = e.notas || '';
+  document.getElementById('enc-sena').value = e.sena || '';
+  document.getElementById('enc-desc').value = e.descuento || '';
+  document.getElementById('enc-ya-pedido').checked = !!e.yaEnPedido;
+  actualizarResumenSena();
 }
 
 function guardarEncargue() {
@@ -4135,31 +4760,49 @@ function guardarEncargue() {
   const tipo = document.getElementById('enc-tipo').value;
   const quien = document.getElementById('enc-quien').value.trim();
   const telefono = document.getElementById('enc-telefono').value.trim();
-  const producto = document.getElementById('enc-producto').value.trim();
-  const categoria = document.getElementById('enc-categoria').value;
-  const talle = document.getElementById('enc-talle').value.trim() || 'Único';
-  const cantidad = parseInt(document.getElementById('enc-cantidad').value) || 0;
-  const costoUnit = parseFloat(document.getElementById('enc-costo').value) || 0;
-  const precioVenta = parseFloat(document.getElementById('enc-precio').value) || 0;
   const fechaPedido = document.getElementById('enc-fecha-pedido').value || today();
   const fechaEstimada = document.getElementById('enc-fecha-estimada').value || '';
   const notas = document.getElementById('enc-notas').value.trim();
 
-  if (!producto) { alert('Completá el nombre del producto.'); return; }
-  if (cantidad < 1) { alert('La cantidad tiene que ser al menos 1.'); return; }
+  const items = [...encDraft];
+  const actual = leerItemEncargue();
+  if (actual) {
+    if (actual.cantidad < 1) { alert('La cantidad tiene que ser al menos 1.'); return; }
+    items.push(actual);
+  }
+  if (!items.length) { alert('Completá el nombre del producto.'); return; }
   if (!quien) { alert(tipo === 'proveedor' ? 'Completá el proveedor.' : 'Completá el nombre del cliente.'); return; }
+
+  let envio = null;
+  if (tipo === 'cliente') {
+    envio = leerEnvioEncargue();
+    if (envio && envio.tipo === 'bahia' && !envio.direccion) { alert('Completá la dirección del envío en Bahía Blanca.'); return; }
+    if (envio && envio.tipo === 'correo') {
+      const faltan = [['nombre','Nombre y apellido'],['provincia','Provincia'],['localidad','Localidad'],['direccion','Dirección'],['cp','Código postal'],['email','Email'],['dni','DNI']]
+        .filter(([k]) => !envio[k]).map(([, l]) => l);
+      if (faltan.length) { alert('Para Correo Argentino falta: ' + faltan.join(', ') + '.'); return; }
+    }
+  }
+
+  // Campos "de siempre" (primer producto) para que Inicio, Informes, etc. sigan funcionando
+  const primero = items[0];
+  const cantidadTotal = items.reduce((s, i) => s + i.cantidad, 0);
+  const resumenProducto = primero.producto + (items.length > 1 ? ` (+${items.length - 1} más)` : '');
+  const base = {
+    tipo, quien, telefono, items, envio,
+    sena: tipo === 'cliente' ? (parseFloat(document.getElementById('enc-sena').value) || 0) : 0,
+    yaEnPedido: tipo === 'cliente' ? document.getElementById('enc-ya-pedido').checked : false,
+    descuento: tipo === 'cliente' ? (Math.min(Math.max(parseFloat(document.getElementById('enc-desc').value) || 0, 0), 100)) : 0,
+    producto: resumenProducto, categoria: primero.categoria, talle: primero.talle, cantidad: cantidadTotal,
+    costoUnit: items.length > 1 ? (items.reduce((s, i) => s + i.costoUnit * i.cantidad, 0) / (cantidadTotal || 1)) : primero.costoUnit,
+    precioVenta: primero.precioVenta, fechaPedido, fechaEstimada, notas
+  };
 
   if (editId) {
     const e = DATA.encargues.find(x => String(x.id) === String(editId));
-    if (e) {
-      Object.assign(e, { tipo, quien, telefono, producto, categoria, talle, cantidad, costoUnit, precioVenta, fechaPedido, fechaEstimada, notas });
-    }
+    if (e) Object.assign(e, base);
   } else {
-    DATA.encargues.push({
-      id: Date.now() + Math.random(),
-      tipo, quien, telefono, producto, categoria, talle, cantidad,
-      costoUnit, precioVenta, fechaPedido, fechaEstimada, notas
-    });
+    DATA.encargues.push({ id: Date.now() + Math.random(), ...base });
   }
   save();
   closeModal('modal-encargue');
@@ -4179,31 +4822,54 @@ function marcarEncargueLlegado(id) {
   const e = DATA.encargues.find(x => String(x.id) === String(id));
   if (!e) return;
   const esCliente = e.tipo === 'cliente';
-  if (!confirm(`¿Confirmás que llegó "${e.producto}" (talle ${e.talle})? Se va a sumar al Stock.`)) return;
+  const items = encItems(e);
+  const detalle = items.map(i => `${i.producto} (talle ${i.talle})`).join(', ');
+  if (e.estado === 'llego') return;
+  const sumaStock = !e.yaEnPedido;
+  if (!confirm(`¿Confirmás que llegó ${items.length > 1 ? 'todo' : ''} "${detalle}"? ` + (sumaStock ? 'Se va a sumar al Stock.' : 'No se suma al stock porque ya lo cargaste en un pedido a proveedor.') + (esCliente ? ' El encargue queda en "Falta entregar" con los datos de envío.' : ''))) return;
 
-  DATA.compras.push({
-    id: Date.now() + Math.random(),
-    proveedor: esCliente ? `Encargue de ${e.quien}` : e.quien,
-    producto: e.producto,
-    categoria: e.categoria,
-    talle: e.talle,
-    cantidad: e.cantidad,
-    costoUnit: e.costoUnit || 0,
-    costoUnitSinEnvio: e.costoUnit || 0,
-    envioPorUnidad: 0,
-    precioVenta: e.precioVenta || 0,
-    fecha: today(),
-    notas: (esCliente ? `Reservado para ${e.quien}. ` : '') + (e.notas || ''),
-    total: e.cantidad * (e.costoUnit || 0),
-    reservadoPara: esCliente ? e.quien : null
+  const pedidoNum = sumaStock ? getNextPedidoNumero() : null;
+  (sumaStock ? items : []).forEach(i => {
+    DATA.compras.push({
+      pedidoNumero: pedidoNum,
+      id: Date.now() + Math.random(),
+      proveedor: esCliente ? `Encargue de ${e.quien}` : e.quien,
+      producto: i.producto,
+      categoria: i.categoria,
+      talle: i.talle,
+      cantidad: i.cantidad,
+      costoUnit: i.costoUnit || 0,
+      costoUnitSinEnvio: i.costoUnit || 0,
+      envioPorUnidad: 0,
+      precioVenta: i.precioVenta || 0,
+      fecha: today(),
+      notas: (esCliente ? `Reservado para ${e.quien}. ` : '') + (e.notas || ''),
+      total: i.cantidad * (i.costoUnit || 0),
+      reservadoPara: esCliente ? e.quien : null
+    });
   });
 
+  if (esCliente) {
+    // Se queda en Encargues como "falta entregar" para conservar los datos de envío y el saldo.
+    e.estado = 'llego';
+    e.fechaLlegada = today();
+    save();
+    renderAll();
+    alert(`${sumaStock ? 'Sumado a Stock. ' : ''}Quedó en "Falta entregar". No te olvides de registrar la venta para ${e.quien} cuando se la entregues.`);
+  } else {
+    DATA.encargues = DATA.encargues.filter(x => x.id !== e.id);
+    save();
+    renderAll();
+  }
+}
+
+function marcarEncargueEntregado(id) {
+  const e = DATA.encargues.find(x => String(x.id) === String(id));
+  if (!e) return;
+  if (!confirm(`¿Ya le entregaste el pedido a ${e.quien}? Se saca de Encargues.`)) return;
   DATA.encargues = DATA.encargues.filter(x => x.id !== e.id);
   save();
   renderAll();
-  if (esCliente) {
-    alert(`Sumado a Stock. No te olvides de registrar la venta para ${e.quien} cuando se la entregues.`);
-  }
 }
 
 function setEncargueFilter(f, btn) {
@@ -4226,7 +4892,7 @@ function renderEncargues() {
   const searchEl = document.getElementById('encargues-search');
   const search = searchEl ? searchEl.value.toLowerCase().trim() : '';
   const filtered = encargues.filter(e => {
-    const matchTipo = encargueFilter === 'todos' || e.tipo === encargueFilter;
+    const matchTipo = encargueFilter === 'todos' || (encargueFilter === 'entregar' ? e.estado === 'llego' : e.tipo === encargueFilter);
     const matchSearch = !search || e.producto.toLowerCase().includes(search) || (e.quien || '').toLowerCase().includes(search);
     return matchTipo && matchSearch;
   });
@@ -4235,29 +4901,55 @@ function renderEncargues() {
     return;
   }
 
-  const sorted = [...filtered].sort((a,b) => (a.fechaEstimada||'9999').localeCompare(b.fechaEstimada||'9999'));
+  const sorted = [...filtered].sort((a,b) => ((a.estado === 'llego') ? 0 : 1) - ((b.estado === 'llego') ? 0 : 1) || (a.fechaEstimada||'9999').localeCompare(b.fechaEstimada||'9999'));
 
   list.innerHTML = sorted.map(e => {
     const esCliente = e.tipo === 'cliente';
     const hoy = today();
-    const atrasado = e.fechaEstimada && e.fechaEstimada < hoy;
+    const llego = e.estado === 'llego';
+    const atrasado = !llego && e.fechaEstimada && e.fechaEstimada < hoy;
+    const tt = encTotales(encItems(e), e.descuento, e.sena);
+    const abierto = encAbiertos.has(String(e.id));
+    const items = encItems(e);
+    const cuentaHtml = (esCliente && (e.sena || e.descuento)) ? `<div style="margin-top:6px; color:var(--text2);"><i class="ti ti-cash" style="font-size:12px;"></i> ${e.descuento ? `Subtotal ${fmtMoney(tt.sub)} · Desc. ${tt.pct}% (−${fmtMoney(tt.desc)}) · ` : ''}Total ${fmtMoney(tt.total)}${e.sena ? ` · Seña ${fmtMoney(e.sena)}` : ''}</div>` : '';
+    const estadoHtml = llego
+      ? `<span class="badge green" style="margin-left:8px; vertical-align:middle;"><i class="ti ti-package"></i> Llegó · falta entregar</span>`
+      : (atrasado ? `<span class="badge" style="margin-left:8px; vertical-align:middle; color:var(--orange);">atrasado</span>` : '');
+    const saldoHtml = (esCliente && tt.total > 0)
+      ? `<div class="enc-saldo"><small>${tt.falta > 0 ? 'Debe' : 'Pagado'}</small><strong>${fmtMoney(tt.falta)}</strong></div>` : '';
+    const subHtml = esCliente
+      ? `<div class="enc-sub">${items.length} producto${items.length !== 1 ? 's' : ''}</div>`
+      : `<div class="enc-sub">Proveedor · ${items.length} producto${items.length !== 1 ? 's' : ''}</div>`;
     return `
       <div class="encargue-card tipo-${e.tipo}">
         <div class="encargue-main">
-          <div style="font-size:13px; font-weight:600; color:var(--text);">
-            ${e.producto} <span style="color:var(--text3); font-weight:400;">— Talle ${e.talle} × ${e.cantidad}</span>
+          <div class="enc-head" onclick="toggleEncDetalle(${e.id})" title="${abierto ? 'Ocultar' : 'Ver'} detalles">
+            <span class="enc-chev ${abierto ? 'open' : ''}"><i class="ti ti-chevron-down"></i></span>
+            <div><div class="enc-nombre">${e.quien}${estadoHtml}</div>${subHtml}</div>
+            ${saldoHtml}
           </div>
-          <div class="encargue-meta">
-            <span class="badge ${esCliente ? 'accent' : 'blue'}">${esCliente ? 'Cliente' : 'Proveedor'}: ${e.quien}</span>
-            ${e.telefono ? `<span style="margin-left:8px;"><i class="ti ti-phone" style="font-size:11px;"></i> ${e.telefono}</span>` : ''}
-            ${e.fechaEstimada ? `<span style="margin-left:8px;">Llegada estimada: ${fmtDate(e.fechaEstimada)}${atrasado ? ' <strong style=\"color:var(--orange);\">(atrasado)</strong>' : ''}</span>` : `<span style="margin-left:8px;">Pedido el ${fmtDate(e.fechaPedido)}</span>`}
-            ${e.notas ? `<div style="margin-top:3px;">${e.notas}</div>` : ''}
-          </div>
+          ${abierto ? `<div class="enc-detalle">
+            ${items.map(i => `<div style="font-weight:600; color:var(--text);">
+              ${i.producto} <span style="color:var(--text3); font-weight:400;">— Talle ${i.talle} × ${i.cantidad}${esCliente && i.precioVenta ? ' · ' + fmtMoney(i.precioVenta) : ''}</span>
+            </div>`).join('')}
+            <div class="encargue-meta" style="font-size:12px;">
+              ${e.telefono ? `<div style="margin-top:4px;"><i class="ti ti-phone" style="font-size:12px;"></i> ${e.telefono}</div>` : ''}
+              ${llego ? `<div style="margin-top:3px;">Llegó el ${e.fechaLlegada ? fmtDate(e.fechaLlegada) : ''}</div>` : e.fechaEstimada ? `<div style="margin-top:3px;">Llegada estimada: ${fmtDate(e.fechaEstimada)}${atrasado ? ' <strong style="color:var(--orange);">(atrasado)</strong>' : ''}</div>` : `<div style="margin-top:3px;">Pedido el ${fmtDate(e.fechaPedido)}</div>`}
+              ${e.notas ? `<div style="margin-top:3px;">${e.notas}</div>` : ''}
+              ${cuentaHtml}
+              ${e.envio ? `<div style="margin-top:6px; color:var(--text2);"><i class="ti ti-truck-delivery" style="font-size:12px;"></i> ${e.envio.tipo === 'bahia'
+                ? 'Envío Bahía Blanca — ' + (e.envio.direccion || '')
+                : 'Correo Argentino — ' + (e.envio.nombre || '') + ', ' + (e.envio.localidad || '') + ' (' + (e.envio.provincia || '') + '), CP ' + (e.envio.cp || '') + ' · ' + (e.envio.entrega || '') + ' · DNI ' + (e.envio.dni || '') + ' · ' + (e.envio.email || '') + (e.envio.contacto ? ' · Tel. ' + e.envio.contacto : '')}
+                <button type="button" class="btn sm" style="margin-left:6px; padding:2px 8px;" onclick="copiarDatosEnvio(${e.id})"><i class="ti ti-copy"></i> Copiar datos</button></div>` : ''}
+            </div>
+          </div>` : ''}
         </div>
         <div class="encargue-actions">
           <button class="btn-icon" onclick="editarEncargue(${e.id})" title="Editar"><i class="ti ti-pencil"></i></button>
           <button class="btn-icon" onclick="eliminarEncargue(${e.id})" title="Eliminar"><i class="ti ti-trash"></i></button>
-          <button class="btn primary sm" onclick="marcarEncargueLlegado(${e.id})"><i class="ti ti-check"></i> Llegó</button>
+          ${llego
+            ? `<button class="btn primary sm" onclick="marcarEncargueEntregado(${e.id})"><i class="ti ti-package-export"></i> Entregado</button>`
+            : `<button class="btn primary sm" onclick="marcarEncargueLlegado(${e.id})"><i class="ti ti-check"></i> Llegó</button>`}
         </div>
       </div>`;
   }).join('');
@@ -4398,7 +5090,11 @@ function guardarVenta() {
     if (idx === -1) { alert('Venta no encontrada.'); return; }
     const vOld = DATA.ventas[idx];
     const talleNuevo = document.getElementById('v-talle-edit').value.trim() || vOld.talle;
-    const skNuevo = vOld.stockKey.split('__')[0] + '__' + talleNuevo.toUpperCase();
+    const prodEd = vOld.stockKey.split('__')[0];
+    const stockEd = buildStockMap();
+    const normT = t => String(t).trim().toLowerCase();
+    const matchEd = Object.keys(stockEd).find(x => stockEd[x].producto === prodEd && normT(stockEd[x].talle) === normT(talleNuevo));
+    const skNuevo = matchEd || (prodEd + '__' + talleNuevo);
     const metodoPago = document.getElementById('v-metodo-pago').value;
     const facturado = metodoPago === 'transferencia' ? document.getElementById('v-facturado').checked : false;
     const comprador = document.getElementById('v-comprador').value.trim();
@@ -4679,7 +5375,7 @@ function renderInicio() {
   }
 
   // Encargues pendientes
-  const encPendientes = DATA.encargues || [];
+  const encPendientes = (DATA.encargues || []).filter(e => e.estado !== 'llego');
   const encAtrasados = encPendientes.filter(e => e.fechaEstimada && e.fechaEstimada < today());
   if (encAtrasados.length > 0) {
     alerts += `<div class="alert warning"><i class="ti ti-hourglass"></i><span><strong>${encAtrasados.length}</strong> encargue${encAtrasados.length !== 1 ? 's' : ''} atrasado${encAtrasados.length !== 1 ? 's' : ''} respecto a la fecha estimada de llegada.</span></div>`;
@@ -4829,7 +5525,7 @@ function renderConsultasInicio() {
 function renderEncarguesCountdown() {
   const card = document.getElementById('inicio-encargues-countdown-card');
   const list = document.getElementById('inicio-encargues-countdown-list');
-  const conFecha = (DATA.encargues || []).filter(e => e.fechaEstimada);
+  const conFecha = (DATA.encargues || []).filter(e => e.fechaEstimada && e.estado !== 'llego');
   if (conFecha.length === 0) {
     card.style.display = 'none';
     return;
@@ -5018,8 +5714,8 @@ function renderInformes() {
   }
 
   // Otros datos del mes
-  const encargues = DATA.encargues || [];
-  const valorEncargues = encargues.reduce((s,e) => s + (e.costoUnit || 0) * e.cantidad, 0);
+  const encargues = (DATA.encargues || []).filter(e => e.estado !== 'llego');
+  const valorEncargues = encargues.reduce((s,e) => s + encItems(e).reduce((t,i) => t + (i.costoUnit || 0) * i.cantidad, 0), 0);
   const margenPct = stats.vendido > 0 ? Math.round((stats.vendido - stats.costoTotal) / stats.vendido * 100) : 0;
   document.getElementById('inf-otros-list').innerHTML = `
     <div style="display:flex; justify-content:space-between; font-size:13px; padding:7px 0; border-bottom:1px solid var(--border);">
@@ -5121,6 +5817,7 @@ function renderProveedores() {
 // DETALLE PROVEEDOR
 // ═══════════════════════════
 function openProveedorDetail(nombre) {
+  _provAbierto = nombre;
   const comprasDelProv = DATA.compras.filter(c => c.proveedor === nombre);
   const map = buildStockMap();
 
@@ -5183,6 +5880,8 @@ function openProveedorDetail(nombre) {
   const faltaRecuperar = Math.max(0, costoRealTotal - totalRecuperado);
   const gananciaRealizada = ventasDeEsteProv.reduce((s,v) => s + v.ganancia, 0);
 
+  const pedidosDelProv = getPedidos().filter(pd => pd.proveedor === nombre).sort((a,b) => (b.fecha || '').localeCompare(a.fecha || '') || b.numero - a.numero);
+
   const kpisHtml = `
     <div class="prov-kpis">
       <div class="prov-kpi">
@@ -5226,6 +5925,16 @@ function openProveedorDetail(nombre) {
         <span>${faltaRecuperar > 0 ? `Falta recuperar: <strong style="color:var(--orange)">${fmtMoney(faltaRecuperar)}</strong>` : '<strong style="color:var(--green)">✓ Inversión recuperada</strong>'}</span>
       </div>
     </div>
+    ${pedidosDelProv.length > 0 ? `
+    <div style="margin-bottom:18px;">
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--text3); margin-bottom:8px;">Pedidos a este proveedor</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        ${pedidosDelProv.map(pd => `<button type="button" class="btn sm" style="flex-direction:column; align-items:flex-start; gap:2px; padding:8px 12px; min-height:44px;" onclick="abrirPedidoDesdeProveedor(${pd.numero})" title="Ver y editar el pedido ${fmtPedidoNumero(pd.numero)}">
+          <strong>${fmtDate(pd.fecha)}</strong>
+          <span style="font-size:11px; color:var(--text3);">${fmtPedidoNumero(pd.numero)} · ${fmtMoney(pd.lineas.reduce((t,l) => t + l.cantidad * l.costoUnit, 0))}</span>
+        </button>`).join('')}
+      </div>
+    </div>` : ''}
     ${enviosDelProv.length > 0 ? `
     <div class="prov-envios-section">
       <div class="prov-envios-title">
@@ -5587,7 +6296,7 @@ function renderSimuladorPreview() {
     );
 
   if (filas.length === 0) {
-    body.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>';
+    body.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text3);">Elegí productos y un % arriba.</td></tr>';
     if (count) count.textContent = '';
     return;
   }
@@ -5606,6 +6315,8 @@ function renderSimuladorPreview() {
         <td>${v.talle}</td>
         <td class="num">${fmtMoney(v.precioVenta)}</td>
         <td class="num" style="color:var(--accent); font-weight:700;">${fmtMoney(precioConDesc)}</td>
+        <td class="num" style="color:var(--text2);">${fmtMoney(Math.round(v.precioVenta / 0.8))}</td>
+        <td class="num" style="color:var(--accent); font-weight:800;">${fmtMoney(Math.round(precioConDesc / 0.8))}</td>
         <td class="num" style="color:var(--text3);">${fmtMoney(ganActual)}</td>
         <td class="num" style="color:${ganColor}; font-weight:700;">${fmtMoney(ganConDesc)}${ganConDesc < 0 ? ' ⚠' : ''}</td>
       </tr>`;
@@ -5628,7 +6339,7 @@ function copiarListaDescuento() {
 
   const lineas = filas.map(v => {
     const precioConDesc = v.precioVenta * (1 - pct / 100);
-    return `${v.producto} (talle ${v.talle}): ${fmtMoney(v.precioVenta)} → ${fmtMoney(precioConDesc)}`;
+    return `${v.producto} (talle ${v.talle}): transferencia ${fmtMoney(v.precioVenta)} → ${fmtMoney(precioConDesc)} | Tienda Nube: normal ${fmtMoney(Math.round(v.precioVenta / 0.8))} → promo ${fmtMoney(Math.round(precioConDesc / 0.8))}`;
   });
   const texto = `${pct}% OFF\n` + lineas.join('\n');
 
@@ -5646,6 +6357,12 @@ function copiarListaDescuento() {
 // ═══════════════════════════
 async function renderStock() {
   const porProducto = buildStockPorProducto();
+  const warn = document.getElementById('stock-ventas-warn');
+  if (warn) {
+    warn.innerHTML = _ventasSinStock.length
+      ? `<div class="alert warning" style="margin:0 0 14px;"><i class="ti ti-alert-triangle"></i><span><strong>${_ventasSinStock.length}</strong> venta${_ventasSinStock.length !== 1 ? 's' : ''} no se pudo${_ventasSinStock.length !== 1 ? 'ieron' : ''} descontar del stock porque no encuentro el producto: ${_ventasSinStock.slice(0, 4).map(v => `${v.producto || v.stockKey} (${v.talle || '—'})`).join(', ')}${_ventasSinStock.length > 4 ? '…' : ''}. Revisá que el nombre y el talle coincidan con el stock.</span></div>`
+      : '';
+  }
   const search = document.getElementById('stock-search').value.toLowerCase().trim();
   const filter = document.getElementById('stock-filter').value;
   const talleFilter = document.getElementById('stock-talle-filter').value;
@@ -5653,7 +6370,7 @@ async function renderStock() {
   const grid = document.getElementById('stock-grid');
   const tableWrap = document.getElementById('stock-table-wrap');
   const tbody = document.getElementById('stock-tbody');
-  const mode = viewState.stock;
+  const mode = 'lista';
 
   // poblar el select de talles con los talles que realmente existen en stock (de menor a mayor)
   const talleSelect = document.getElementById('stock-talle-filter');
@@ -5691,7 +6408,7 @@ async function renderStock() {
   });
 
   if (items.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text3);">Sin productos que coincidan.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--text3);">Sin productos que coincidan.</td></tr>';
     grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><i class="ti ti-package"></i>Sin productos que coincidan.</div>';
     tableWrap.style.display = mode === 'lista' ? '' : 'none';
     grid.style.display = mode === 'lista' ? 'none' : '';
@@ -5722,31 +6439,30 @@ async function renderStock() {
       const repKey = p.producto + '__' + p.talles[0].talle;
       const tnEstado = estadoVerificacionTN(p);
       const tnProductoEnc = encodeURIComponent(p.producto);
-      const tnLabel = tnEstado === 'ok' ? 'Verificado' : tnEstado === 'cambio' ? 'Cambió ⚠' : 'Marcar OK';
-      const tnIcon = tnEstado === 'ok' ? 'ti-square-check' : tnEstado === 'cambio' ? 'ti-alert-triangle' : 'ti-square';
-      const tnV = getVerificacionTN(p.producto);
+      const tnVf = getVerificacionTN(p.producto);
+      const tnFecha = tnVf ? new Date(tnVf.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
       const tnTitle = tnEstado === 'ok'
-        ? `Verificado el ${tnV ? new Date(tnV.fecha).toLocaleDateString('es-AR') : ''}. Click para desmarcar.`
-        : tnEstado === 'cambio'
-        ? `Lo habías verificado, pero el stock o precio cambió desde entonces. Click para re-verificar.`
-        : 'Click cuando confirmes que Tiendanube ya tiene este producto con este stock y precio.';
+        ? 'Control hecho. Tocá para marcar que hay que revisar.'
+        : 'Hay que revisar. Tocá cuando Tiendanube ya tenga este stock y precio.';
+      const ctrlOk = tnEstado === 'ok';
+      const ctrlIcon = ctrlOk ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>'
+                              : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M12 4v10M12 19.5v.5"/></svg>';
       return `
-        <tr class="stock-row" data-key="${repKey}" style="cursor:pointer;">
-          <td class="font-bold"><span class="badge ${catColor}" style="margin-right:6px;">${p.categoria}</span>${p.producto}</td>
-          <td style="display:flex; flex-wrap:wrap; gap:4px;">${chipsTalles(p)}</td>
-          <td class="num" style="font-weight:700; color:${qtyColor};">${qty}</td>
-          <td class="num">${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.costoUnit)}</td>
-          <td class="num">${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.precioVenta)}</td>
-          <td class="num" style="vertical-align:middle;">
-            <div>${promoTn ? fmtMoney(promoTn) : '—'}</div>
-            <button type="button" class="tn-check-btn tn-${tnEstado}" title="${tnTitle}" onclick="toggleVerificacionTN('${tnProductoEnc}', event)">
-              <i class="ti ${tnIcon}"></i> ${tnLabel}
+        <tr class="stock-row">
+          <td class="font-bold stock-name" data-key="${repKey}" style="cursor:pointer;">${p.producto}</td>
+          <td class="num" data-label="STOCK"><button type="button" class="stock-circle" title="Ver stock por talle" onclick="abrirStockTalles('${tnProductoEnc}', event)">${qty}</button></td>
+          <td class="num" data-label="COSTO"><div class="cell-stack"><button type="button" class="costo-btn" title="Ver origen y costo" onclick="abrirDetalleCosto('${tnProductoEnc}', event)">${fmtMoney(p.costoUnit)}</button>${p.costoVaria ? '<span class="costo-prom">promedio</span>' : ''}</div></td>
+          <td class="num" data-label="PRECIO VENTA"><div class="cell-stack"><strong>${p.precioVariable ? 'desde ' : ''}${fmtMoney(p.precioVenta)}</strong><span class="costo-prom">transferencia</span></div></td>
+          <td class="num" data-label="TIENDA NUBE" style="color:var(--text2);">${promoTn ? fmtMoney(promoTn) : '—'}</td>
+          <td data-label="CONTROL">
+            <button type="button" class="ctrl-btn ${ctrlOk ? 'ctrl-ok' : 'ctrl-rev'}" aria-pressed="${ctrlOk}" title="${tnTitle}" onclick="toggleVerificacionTN('${tnProductoEnc}', event)">
+              <span class="ctrl-box">${ctrlIcon}</span>
+              <span class="ctrl-txt"><b>${ctrlOk ? 'OK' : 'REVISAR'}</b><small>${tnFecha}</small></span>
             </button>
           </td>
-          <td class="num" style="color:var(--green);">${fmtMoney(Math.max(0,p.ganPot))}</td>
         </tr>`;
     }).join('');
-    document.getElementById('stock-tbody').querySelectorAll('.stock-row').forEach(el => {
+    document.getElementById('stock-tbody').querySelectorAll('.stock-name').forEach(el => {
       el.addEventListener('click', () => openProductoDetail(el.dataset.key));
     });
   } else {
@@ -6954,6 +7670,10 @@ async function openProductoDetail(key) {
       <span class="badge ${catColor}">${v.categoria}</span>
       <span class="badge ${qty<=2?'red':qty<=5?'orange':'green'}">${qty} en stock (todos los talles)</span>
       <span class="badge gray">${pctVend}% vendido</span>
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <button type="button" class="btn sm" onclick="abrirDetalleCosto(encodeURIComponent(_editProducto))"><i class="ti ti-route"></i> Ver origen del stock (proveedor, pedido, costo y envío)</button>
     </div>
 
     <div style="margin-bottom:20px;">
