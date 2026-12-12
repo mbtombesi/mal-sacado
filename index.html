@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.39 · 12/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.40 · 12/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -3635,7 +3635,38 @@ function toggleVerificacionTN(productoEncoded, event) {
 // AUTOCOMPLETE HELPERS
 // ═══════════════════════════
 function getProveedores() {
-  return [...new Set(DATA.compras.map(c => c.proveedor))].filter(Boolean).sort();
+  // Las compras que vienen de un encargue de CLIENTE quedan marcadas con
+  // reservadoPara y su "proveedor" es en realidad el nombre del cliente
+  // ("Encargue de Fulano") — no son proveedores de verdad, así que no cuentan acá.
+  return [...new Set(DATA.compras.filter(c => !c.reservadoPara).map(c => c.proveedor))].filter(Boolean).sort();
+}
+
+// ═══════════════════════════
+// FICHA DE PROVEEDOR (contacto, web, observaciones)
+// ═══════════════════════════
+// DATA.proveedores guarda la ficha propia de cada proveedor real (no se arma
+// a partir de las compras como el resto de esta sección). Se crea sola la
+// primera vez que se le carga un pedido, y después se edita desde acá.
+function getProveedorFicha(nombre) {
+  if (!DATA.proveedores) DATA.proveedores = [];
+  return DATA.proveedores.find(p => p.nombre === nombre);
+}
+function ensureProveedorFicha(nombre) {
+  if (!nombre || nombre === 'Sin especificar') return;
+  if (!DATA.proveedores) DATA.proveedores = [];
+  if (!DATA.proveedores.find(p => p.nombre === nombre)) {
+    DATA.proveedores.push({ id: Date.now() + Math.random(), nombre, contacto: '', web: '', observaciones: '', creadoEl: today() });
+  }
+}
+function guardarFichaProveedor(nombre) {
+  ensureProveedorFicha(nombre);
+  const ficha = getProveedorFicha(nombre);
+  if (!ficha) return;
+  ficha.contacto = (document.getElementById('pf-contacto').value || '').trim();
+  ficha.web = (document.getElementById('pf-web').value || '').trim();
+  ficha.observaciones = (document.getElementById('pf-obs').value || '').trim();
+  save();
+  showToast('Ficha del proveedor guardada.', true);
 }
 
 function getProductos() {
@@ -4117,6 +4148,23 @@ function closeModal(id) {
   document.getElementById(id).classList.remove('open');
 }
 
+// Mensajito flotante abajo a la derecha (éxito u error). Varios lugares de la
+// app ya lo llamaban (registrar/eliminar envío, por ejemplo) pero la función
+// nunca se había escrito — se rompía en silencio después de guardar.
+function showToast(mensaje, ok) {
+  const bien = ok !== false;
+  const el = document.createElement('div');
+  el.textContent = mensaje;
+  el.style.cssText = `position:fixed; bottom:20px; right:20px; z-index:9999; padding:12px 18px; border-radius:10px; font-size:13px; font-weight:600; max-width:320px; box-shadow:0 6px 24px rgba(0,0,0,0.35); background:${bien ? 'var(--green)' : 'var(--red)'}; color:#0B0B0B; opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s;`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; });
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(8px)';
+    setTimeout(() => el.remove(), 250);
+  }, 2400);
+}
+
 document.querySelectorAll('.overlay').forEach(o => {
   // Cierra el modal solo si el click empezó Y terminó en el fondo (el overlay).
   // Si el mousedown fue adentro del modal (ej. seleccionando texto de un input)
@@ -4396,6 +4444,7 @@ function previewProrrateo() {
 
 function guardarCompra() {
   const proveedor = document.getElementById('c-proveedor').value.trim() || 'Sin especificar';
+  ensureProveedorFicha(proveedor);
   const fecha = document.getElementById('c-fecha').value || today();
   const notas = document.getElementById('c-notas').value.trim();
   const costoEnvio = parseFloat(document.getElementById('c-envio-costo').value) || 0;
@@ -4893,6 +4942,8 @@ function marcarEncargueLlegado(id) {
       reservadoPara: esCliente ? e.quien : null
     });
   });
+
+  if (!esCliente && sumaStock) ensureProveedorFicha(e.quien);
 
   if (esCliente) {
     // Se queda en Encargues como "falta entregar" para conservar los datos de envío y el saldo.
@@ -5782,9 +5833,11 @@ function renderInformes() {
 // RENDER: PROVEEDORES
 // ═══════════════════════════
 function renderProveedores() {
-  // Agrupar por proveedor
+  // Agrupar por proveedor (las compras que vienen de un encargue de cliente
+  // quedan marcadas con reservadoPara y no son proveedores de verdad, así
+  // que no entran acá — ver getProveedores()).
   const provs = {};
-  DATA.compras.forEach(c => {
+  DATA.compras.filter(c => !c.reservadoPara).forEach(c => {
     if (!provs[c.proveedor]) provs[c.proveedor] = { nombre: c.proveedor, total: 0, compras: 0, productos: new Set() };
     provs[c.proveedor].total += c.total;
     provs[c.proveedor].compras++;
@@ -5824,13 +5877,14 @@ function renderProveedores() {
     }).join('');
   }
 
-  // Tabla
+  // Tabla (solo compras a proveedores reales, no lo reservado para un cliente)
   const tbody = document.getElementById('compras-tbody');
-  if (DATA.compras.length === 0) {
+  const comprasReales = DATA.compras.filter(c => !c.reservadoPara);
+  if (comprasReales.length === 0) {
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--text3);">Sin compras registradas.</td></tr>';
     return;
   }
-  const sorted = [...DATA.compras].sort((a,b) => b.fecha.localeCompare(a.fecha));
+  const sorted = [...comprasReales].sort((a,b) => b.fecha.localeCompare(a.fecha));
   const map = buildStockMap();
 
   tbody.innerHTML = sorted.map(c => {
@@ -5863,8 +5917,9 @@ function renderProveedores() {
 // ═══════════════════════════
 function openProveedorDetail(nombre) {
   _provAbierto = nombre;
-  const comprasDelProv = DATA.compras.filter(c => c.proveedor === nombre);
+  const comprasDelProv = DATA.compras.filter(c => c.proveedor === nombre && !c.reservadoPara);
   const map = buildStockMap();
+  const ficha = getProveedorFicha(nombre) || { contacto: '', web: '', observaciones: '' };
 
   // KPIs del proveedor
   const totalInvertido = comprasDelProv.reduce((s,c) => s + c.total, 0);
@@ -6053,6 +6108,25 @@ function openProveedorDetail(nombre) {
       <div class="prov-meta">
         <div class="prov-name" style="color:${col}">${nombre}</div>
         <div class="prov-stats">${nProductos} producto${nProductos!==1?'s':''} distintos · ${nCompras} compra${nCompras!==1?'s':''} registradas</div>
+      </div>
+    </div>
+
+    <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:18px;">
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--text3); margin-bottom:10px;">Ficha del proveedor</div>
+      <div class="detail-field">
+        <div class="detail-field-label">Contacto</div>
+        <input class="form-input detail-field-val" id="pf-contacto" placeholder="Teléfono, Instagram, WhatsApp..." value="${(ficha.contacto || '').replace(/"/g,'&quot;')}">
+      </div>
+      <div class="detail-field">
+        <div class="detail-field-label">Página web</div>
+        <input class="form-input detail-field-val" id="pf-web" placeholder="https://..." value="${(ficha.web || '').replace(/"/g,'&quot;')}">
+      </div>
+      <div class="detail-field">
+        <div class="detail-field-label">Observaciones</div>
+        <textarea class="form-input detail-field-val" id="pf-obs" rows="2" placeholder="Problemas, descuentos, acuerdos especiales...">${ficha.observaciones || ''}</textarea>
+      </div>
+      <div style="text-align:right; margin-top:4px;">
+        <button type="button" class="btn sm primary" onclick="guardarFichaProveedor('${nombre.replace(/'/g,"\\'")}')"><i class="ti ti-device-floppy"></i> Guardar ficha</button>
       </div>
     </div>
     ${kpisHtml}
