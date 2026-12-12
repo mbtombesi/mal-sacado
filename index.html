@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.37 · 10/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.38 · 11/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -4231,7 +4231,10 @@ function abrirDetalleCosto(productoEncoded, event) {
       </div>
       ${num ? `<button type="button" class="btn sm" style="margin-top:8px;" onclick="document.getElementById('costo-detalle-overlay').remove(); abrirPedido(${num})"><i class="ti ti-pencil"></i> Ver / editar este pedido</button>`
             : `<div style="font-size:11px; color:var(--text3); margin-top:6px;">${c.reservadoPara ? 'Entró al tocar "Llegó" en un encargue (no viene de un pedido a proveedor).' : 'Cargada directo al stock (sin pedido).'}</div>
-               <button type="button" class="btn sm" style="margin-top:8px;" onclick="eliminarCompraDesdeOrigen(${c.id}, '${productoEncoded}')"><i class="ti ti-trash"></i> Eliminar esta compra</button>`}
+               <div id="origen-costo-row-${c.id}" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+                 <button type="button" class="btn sm" onclick="editarCostoCompraDesdeOrigen(${c.id}, '${productoEncoded}')"><i class="ti ti-pencil"></i> Editar costo</button>
+                 <button type="button" class="btn sm" onclick="eliminarCompraDesdeOrigen(${c.id}, '${productoEncoded}')"><i class="ti ti-trash"></i> Eliminar esta compra</button>
+               </div>`}
     </div>`;
   }).join('');
   const old = document.getElementById('costo-detalle-overlay');
@@ -4262,6 +4265,32 @@ function eliminarCompraDesdeOrigen(id, productoEncoded) {
   if (!c) return;
   if (!confirm(`¿Eliminar esta compra (${c.cantidad} u. talle ${c.talle} · ${c.proveedor || 'sin proveedor'})? Se descuenta del stock.`)) return;
   DATA.compras = DATA.compras.filter(x => x.id !== id);
+  save();
+  renderAll();
+  abrirDetalleCosto(productoEncoded);
+}
+
+// Edita el costo de una compra puntual que no viene de un pedido a proveedor
+// (cargada directo al stock, o entrada por "Llegó" de un encargue) — para las
+// que sí vienen de un pedido, el costo se corrige desde "Ver / editar este pedido".
+function editarCostoCompraDesdeOrigen(id, productoEncoded) {
+  const c = DATA.compras.find(x => x.id === id);
+  if (!c) return;
+  const row = document.getElementById(`origen-costo-row-${id}`);
+  if (!row) return;
+  row.innerHTML = `
+    <input type="number" class="form-input" id="origen-costo-input-${id}" value="${c.costoUnit}" min="0" style="width:120px; display:inline-block;" placeholder="Costo unit.">
+    <button type="button" class="btn sm" onclick="guardarCostoCompraDesdeOrigen(${id}, '${productoEncoded}')"><i class="ti ti-device-floppy"></i> Guardar</button>
+  `;
+  setTimeout(() => { const inp = document.getElementById(`origen-costo-input-${id}`); if (inp) { inp.focus(); inp.select(); } }, 30);
+}
+function guardarCostoCompraDesdeOrigen(id, productoEncoded) {
+  const c = DATA.compras.find(x => x.id === id);
+  if (!c) return;
+  const input = document.getElementById(`origen-costo-input-${id}`);
+  const nuevo = input ? (parseFloat(input.value) || 0) : c.costoUnit;
+  c.costoUnit = nuevo;
+  c.total = c.cantidad * nuevo;
   save();
   renderAll();
   abrirDetalleCosto(productoEncoded);
@@ -7638,26 +7667,22 @@ async function openProductoDetail(key) {
     <div class="hint" style="margin-top:6px;">Estas fotos se ven en todos los talles de este producto — no hace falta subirlas de nuevo para cada uno.</div>
   `;
 
-  // Talles editor (con acciones de reponer/vender por talle, ya que ahora un
-  // mismo producto puede tener varios talles listados acá adentro)
-  const comprasDeEste = DATA.compras.filter(c => c.producto === v.producto)
-    .slice()
-    .sort((a, b) => compararTalles(a.talle, b.talle));
-  const tallesHtml = comprasDeEste.map((c, idx) => {
-    const k2 = c.producto + '__' + c.talle;
-    const stockItem = map[k2] || {};
-    const disp = Math.max(0, stockItem.disponible || 0);
+  // Talles editor: un renglón por talle (acumulando todas las compras de ese
+  // talle), no uno por cada pedido en el que se compró — así no se duplica.
+  const tallesHtml = agg.talles.map(t => {
+    const disp = Math.max(0, t.disponible || 0);
+    const k2 = v.producto + '__' + t.talle;
+    const idSafe = String(t.talle).replace(/[^a-zA-Z0-9]/g, '_');
     return `
-      <div class="talle-edit-row" id="terow-${c.id}">
-        <div style="font-size:13px; color:var(--text);">Talle <strong>${c.talle}</strong>
-          <span style="font-size:11px; color:var(--text3); margin-left:6px;">${disp} disp. / ${c.cantidad} comprados</span>
+      <div class="talle-edit-row" id="terow-${idSafe}">
+        <div style="font-size:13px; color:var(--text);">Talle <strong>${t.talle}</strong>
+          <span style="font-size:11px; color:var(--text3); display:block; margin-top:2px;">${t.totalComprado} comprados · ${t.vendido || 0} vendidos</span>
         </div>
-        <input type="number" class="form-input" value="${c.costoUnit}" id="te-costo-${c.id}" min="0" placeholder="Costo">
-        <input type="number" class="form-input" value="${c.precioVenta}" id="te-precio-${c.id}" min="0" placeholder="Precio">
+        <span class="badge ${disp<=0?'red':disp<=2?'orange':'green'}" style="justify-self:start;">${disp} disp.</span>
+        <input type="number" class="form-input" value="${t.precioVenta}" id="te-precio-${idSafe}" min="0" placeholder="Precio">
         <div class="talle-row-acciones">
           <button class="btn-icon" onclick="reponerStock('${k2}')" title="Reponer stock de este talle"><i class="ti ti-refresh"></i></button>
-          <button class="btn-icon" onclick="venderDesdeStock('${k2}')" title="Registrar venta de este talle"><i class="ti ti-shopping-cart"></i></button>
-          <button class="btn-icon" onclick="eliminarCompra(${c.id}); closeModal('modal-producto'); renderAll()" title="Eliminar este talle"><i class="ti ti-trash"></i></button>
+          <button class="btn-icon" onclick="venderDesdeStock('${k2}')" title="Registrar venta de este talle" ${disp<=0?'disabled style="opacity:.35; cursor:not-allowed;"':''}><i class="ti ti-shopping-cart"></i></button>
         </div>
       </div>
     `;
@@ -7717,12 +7742,12 @@ async function openProductoDetail(key) {
       <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--text3); margin-bottom:10px;">Talles comprados</div>
       <div class="talle-edit-headers">
         <span style="font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:1px;">Talle</span>
-        <span style="font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:1px;">Costo unit.</span>
+        <span style="font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:1px;">Disponible</span>
         <span style="font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:1px;">Precio venta</span>
         <span></span>
       </div>
       ${tallesHtml || '<p style="font-size:13px; color:var(--text3);">Sin registros.</p>'}
-      <div class="hint" style="margin-top:8px;">El precio de venta de arriba se aplica a todos los talles. Si querés un precio distinto para alguno en particular, cambialo acá. Para reponer stock o registrar una venta de un talle puntual, usá los botones de su fila.</div>
+      <div class="hint" style="margin-top:8px;">El precio de venta de arriba se aplica a todos los talles. Si querés un precio distinto para alguno en particular, cambialo acá. Para reponer stock o registrar una venta de un talle puntual, usá los botones de su fila. Para corregir el costo de un pedido puntual o borrar una compra específica, usá "Ver origen del stock" de arriba.</div>
     </div>
 
     <div class="form-actions">
@@ -7922,17 +7947,16 @@ async function guardarEdicionProducto() {
 
   DATA.compras.forEach(c => {
     if (c.producto === originalNombre) {
-      // Cada talle tiene su propio input de costo/precio en "Talles comprados"
-      // (el de precio arranca igual al de arriba, pero se puede pisar por talle).
-      const precioInput = document.getElementById(`te-precio-${c.id}`);
-      const costoInput  = document.getElementById(`te-costo-${c.id}`);
+      // Cada talle tiene su propio input de precio en "Talles comprados" (arranca
+      // igual al de arriba, pero se puede pisar por talle). El costo ya no se
+      // edita acá: es un promedio entre pedidos, se corrige pedido por pedido
+      // desde "Ver origen del stock".
+      const idSafe = String(c.talle).replace(/[^a-zA-Z0-9]/g, '_');
+      const precioInput = document.getElementById(`te-precio-${idSafe}`);
       const precioTalle = precioInput ? (parseFloat(precioInput.value) || 0) : nuevoPrecio;
-      const costoTalle  = costoInput  ? (parseFloat(costoInput.value)  || 0) : nuevoCosto;
       c.producto    = nuevoNombre;
       c.categoria   = nuevaCat;
       c.precioVenta = precioTalle;
-      c.costoUnit   = costoTalle;
-      c.total       = c.cantidad * costoTalle;
     }
   });
   DATA.ventas.forEach(v => {
