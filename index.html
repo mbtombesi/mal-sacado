@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.40 · 12/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.41 · 12/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -3717,44 +3717,110 @@ function getPedidos() {
   return Object.values(grupos).sort((a,b) => b.numero - a.numero);
 }
 
+const pedidosProveedorAbiertos = new Set();
+function togglePedidosProveedor(nombre) {
+  if (pedidosProveedorAbiertos.has(nombre)) pedidosProveedorAbiertos.delete(nombre);
+  else pedidosProveedorAbiertos.add(nombre);
+  renderPedidos();
+}
+
+// Pedidos agrupado por proveedor: arriba lo que todavía no llegó (viene de
+// Encargues tipo "proveedor" sin marcar como llegado), abajo el historial de
+// lo que ya se cargó al stock. La lista de proveedores sale de DATA.proveedores
+// (la ficha que se arma sola en Proveedores), no se inventa de nuevo acá.
 function renderPedidos() {
   const list = document.getElementById('pedidos-list');
   const searchEl = document.getElementById('pedidos-search');
   const search = searchEl ? searchEl.value.toLowerCase().trim().replace('#','') : '';
-  let pedidos = getPedidos();
+
+  const pedidos = getPedidos();
+  const pendientes = (DATA.encargues || []).filter(e => e.tipo === 'proveedor' && e.estado !== 'llego');
+
+  const nombres = new Set((DATA.proveedores || []).map(p => p.nombre));
+  pedidos.forEach(p => { if (p.proveedor) nombres.add(p.proveedor); });
+  pendientes.forEach(e => { if (e.quien) nombres.add(e.quien); });
+
+  let grupos = [...nombres].filter(Boolean).map(nombre => ({
+    nombre,
+    pedidosDeEste: pedidos.filter(p => p.proveedor === nombre).sort((a,b) => b.numero - a.numero),
+    pendientesDeEste: pendientes.filter(e => e.quien === nombre),
+    ficha: getProveedorFicha(nombre),
+  }));
 
   if (search) {
-    pedidos = pedidos.filter(p =>
-      String(p.numero).padStart(4,'0').includes(search) ||
-      (p.proveedor || '').toLowerCase().includes(search)
+    grupos = grupos.filter(g =>
+      g.nombre.toLowerCase().includes(search) ||
+      g.pedidosDeEste.some(p => String(p.numero).padStart(4,'0').includes(search))
     );
   }
+  // Primero los que tienen algo pendiente de llegar, después orden alfabético.
+  grupos.sort((a,b) => (b.pendientesDeEste.length > 0) - (a.pendientesDeEste.length > 0)
+    || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
 
-  if (pedidos.length === 0) {
+  if (grupos.length === 0) {
     list.innerHTML = '<div class="empty"><i class="ti ti-list-numbers"></i>Sin pedidos que coincidan.</div>';
     return;
   }
 
-  list.innerHTML = pedidos.map(p => {
-    const cantidadItems = p.lineas.reduce((s,l) => s + l.cantidad, 0);
-    const costoTotal = p.lineas.reduce((s,l) => s + l.cantidad * l.costoUnit, 0);
-    const envioTotal = p.lineas.reduce((s,l) => s + (l.envioPorUnidad || 0) * l.cantidad, 0);
-    const productosResumen = [...new Set(p.lineas.map(l => l.producto))].slice(0,2).join(', ') + (new Set(p.lineas.map(l => l.producto)).size > 2 ? '…' : '');
+  list.innerHTML = grupos.map(g => {
+    const abierto = pedidosProveedorAbiertos.has(g.nombre);
+    const totalUnidadesHist = g.pedidosDeEste.reduce((s,p) => s + p.lineas.reduce((ss,l) => ss + l.cantidad, 0), 0);
+    const pendienteBadge = g.pendientesDeEste.length > 0
+      ? `<span class="badge orange" style="margin-left:8px; vertical-align:middle;"><i class="ti ti-clock"></i> ${g.pendientesDeEste.length === 1 ? 'pedido pendiente de llegar' : g.pendientesDeEste.length + ' pedidos pendientes de llegar'}</span>`
+      : '';
+    const obsLine = (g.ficha && g.ficha.observaciones)
+      ? `<div style="font-size:11px; color:var(--text3); margin-top:2px;"><i class="ti ti-note" style="font-size:11px;"></i> ${g.ficha.observaciones}</div>` : '';
+
+    const pendientesHtml = g.pendientesDeEste.map(e => {
+      const items = encItems(e);
+      const hoy = today();
+      const atrasado = e.fechaEstimada && e.fechaEstimada < hoy;
+      return `
+        <div style="border:1px solid rgba(255,170,60,0.3); background:rgba(255,170,60,0.06); border-radius:10px; padding:10px 12px; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:13px;">${items.map(i => i.producto + ' (talle ' + i.talle + ')').join(', ')}</strong>
+              <div style="font-size:11px; color:var(--text3); margin-top:2px;">${e.fechaEstimada ? 'Llegada estimada: ' + fmtDate(e.fechaEstimada) + (atrasado ? ' <strong style="color:var(--orange);">(atrasado)</strong>' : '') : 'Pedido el ' + fmtDate(e.fechaPedido)}</div>
+              ${e.notas ? `<div style="font-size:11px; color:var(--text3); margin-top:2px;">${e.notas}</div>` : ''}
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button class="btn-icon" onclick="editarEncargue(${e.id})" title="Editar"><i class="ti ti-pencil"></i></button>
+              <button class="btn primary sm" onclick="marcarEncargueLlegado(${e.id})"><i class="ti ti-check"></i> Llegó</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const historialHtml = g.pedidosDeEste.map(p => {
+      const cantidadItems = p.lineas.reduce((s,l) => s + l.cantidad, 0);
+      const costoTotal = p.lineas.reduce((s,l) => s + l.cantidad * l.costoUnit, 0);
+      const productosResumen = [...new Set(p.lineas.map(l => l.producto))].slice(0,2).join(', ') + (new Set(p.lineas.map(l => l.producto)).size > 2 ? '…' : '');
+      return `
+        <div class="encargue-card" onclick="abrirPedido(${p.numero})" style="cursor:pointer;">
+          <div class="encargue-main">
+            <div style="font-size:13px; font-weight:600; color:var(--text);">
+              <span class="badge gray">${fmtPedidoNumero(p.numero)}</span> ${fmtDate(p.fecha)}
+            </div>
+            <div class="encargue-meta">${cantidadItems} unidad${cantidadItems !== 1 ? 'es' : ''} · ${productosResumen}</div>
+          </div>
+          <div class="encargue-actions"><strong>${fmtMoney(costoTotal)}</strong></div>
+        </div>`;
+    }).join('');
+
     return `
-      <div class="encargue-card" onclick="abrirPedido(${p.numero})" style="cursor:pointer;">
-        <div class="encargue-main">
-          <div style="font-size:13px; font-weight:600; color:var(--text);">
-            <span class="badge gray">${fmtPedidoNumero(p.numero)}</span> ${p.proveedor}
-          </div>
-          <div class="encargue-meta">
-            <span>${fmtDate(p.fecha)}</span>
-            <span style="margin-left:8px;">${cantidadItems} unidad${cantidadItems !== 1 ? 'es' : ''} · ${productosResumen}</span>
-            ${envioTotal > 0 ? `<span style="margin-left:8px;">envío: ${fmtMoney(envioTotal)}</span>` : ''}
+      <div class="encargue-card" style="flex-direction:column; align-items:stretch; cursor:default;">
+        <div class="enc-head" onclick="togglePedidosProveedor('${g.nombre.replace(/'/g,"\\'")}')">
+          <span class="enc-chev ${abierto ? 'open' : ''}"><i class="ti ti-chevron-down"></i></span>
+          <div style="flex:1;">
+            <div class="enc-nombre">${g.nombre}${pendienteBadge}</div>
+            <div class="enc-sub">${g.pedidosDeEste.length} pedido${g.pedidosDeEste.length !== 1 ? 's' : ''}${totalUnidadesHist > 0 ? ' · ' + totalUnidadesHist + ' unidad' + (totalUnidadesHist !== 1 ? 'es' : '') : ''}</div>
+            ${obsLine}
           </div>
         </div>
-        <div class="encargue-actions">
-          <strong>${fmtMoney(costoTotal)}</strong>
-        </div>
+        ${abierto ? `<div style="margin-top:10px;">
+          ${pendientesHtml}
+          ${historialHtml || '<div class="empty" style="padding:14px;"><i class="ti ti-package"></i>Sin pedidos ya llegados todavía.</div>'}
+        </div>` : ''}
       </div>`;
   }).join('');
 }
