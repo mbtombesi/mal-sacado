@@ -1492,7 +1492,7 @@
   <div class="sidebar-logo">
     <div class="logo">
       <span class="logo-main">Mal Sacado</span>
-      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.41 · 12/12/2026</span>
+      <span style="font-size:10px; color:var(--text3); background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:2px 9px; font-family:'DM Sans', sans-serif; letter-spacing:0.3px;">v1.42 · 12/12/2026</span>
     </div>
     <div class="logo-sub">Indumentaria Deportiva — Panel de Control</div>
     <div class="sidebar-status">
@@ -1861,9 +1861,12 @@
 
     <p class="hint" style="margin-top:10px;">El envío total del pedido se reparte de nuevo entre todas las líneas cada vez que guardás, así que si cambiás cantidades o agregás productos, el costo por unidad se recalcula solo.</p>
 
-    <div class="form-actions">
-      <button class="btn" onclick="volverDePedido()">Cerrar sin guardar</button>
-      <button class="btn primary" onclick="guardarPedidoDetalle()"><i class="ti ti-device-floppy"></i> Guardar cambios</button>
+    <div class="form-actions" style="justify-content:space-between;">
+      <button class="btn" style="color:var(--orange); border-color:rgba(255,170,60,0.35);" onclick="marcarPedidoComoNoLlegado()" title="Usalo si cargaste este pedido pero en realidad todavía no te llegó"><i class="ti ti-clock"></i> Todavía no me llegó</button>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" onclick="volverDePedido()">Cerrar sin guardar</button>
+        <button class="btn primary" onclick="guardarPedidoDetalle()"><i class="ti ti-device-floppy"></i> Guardar cambios</button>
+      </div>
     </div>
   </div>
 </div>
@@ -5032,6 +5035,57 @@ function marcarEncargueEntregado(id) {
   DATA.encargues = DATA.encargues.filter(x => x.id !== e.id);
   save();
   renderAll();
+}
+
+// Inversa de "Llegó": para cuando un pedido se cargó como si ya hubiera
+// llegado (sumó al stock) pero en realidad todavía no llegó de verdad. Lo
+// saca de Stock/historial y lo deja en Pedidos como "pendiente de llegar".
+function marcarPedidoComoNoLlegado() {
+  if (!_pedidoAbierto) return;
+  const p = _pedidoAbierto;
+  const idsPedido = new Set(p.lineas.map(l => String(l.id)));
+  const comprasReales = DATA.compras.filter(c => idsPedido.has(String(c.id)));
+  if (comprasReales.length === 0) return;
+
+  // Si ya se vendió algo que salió de este pedido, no lo convertimos solo:
+  // esa venta quedaría sin de dónde salió el costo/stock.
+  const map = buildStockMap();
+  const yaVendidos = comprasReales.filter(c => {
+    const v = map[stockKey(c)];
+    return v && (v.vendido || 0) > 0;
+  });
+  if (yaVendidos.length > 0) {
+    alert(`No lo puedo pasar a "pendiente" todavía: ya tenés ventas registradas de ${[...new Set(yaVendidos.map(c => c.producto + ' (' + c.talle + ')'))].join(', ')} que salieron de este pedido. Revisá esas ventas primero — puede que estén mal cargadas, o que en realidad parte del pedido sí haya llegado.`);
+    return;
+  }
+
+  if (!confirm(`¿Confirmás que ${fmtPedidoNumero(p.numero)} de ${p.proveedor} todavía no te llegó? Se va a sacar del stock y del historial, y va a quedar como "pendiente de llegar" en Pedidos.`)) return;
+
+  if (!DATA.encargues) DATA.encargues = [];
+  const cantidadTotal = comprasReales.reduce((s,c) => s + c.cantidad, 0);
+  const primero = comprasReales[0];
+  DATA.encargues.push({
+    id: Date.now() + Math.random(),
+    tipo: 'proveedor',
+    quien: p.proveedor,
+    telefono: '',
+    items: comprasReales.map(c => ({
+      producto: c.producto, categoria: c.categoria, talle: c.talle, cantidad: c.cantidad,
+      costoUnit: c.costoUnitSinEnvio != null ? c.costoUnitSinEnvio : c.costoUnit,
+      precioVenta: c.precioVenta,
+    })),
+    envio: null, sena: 0, yaEnPedido: false, descuento: 0,
+    producto: primero.producto + (comprasReales.length > 1 ? ` (+${comprasReales.length - 1} más)` : ''),
+    categoria: primero.categoria, talle: primero.talle, cantidad: cantidadTotal,
+    costoUnit: primero.costoUnit, precioVenta: primero.precioVenta,
+    fechaPedido: p.fecha, fechaEstimada: '', notas: p.notas || '',
+  });
+
+  DATA.compras = DATA.compras.filter(c => !idsPedido.has(String(c.id)));
+  save();
+  closeModal('modal-pedido');
+  renderAll();
+  showToast('Pasado a "pendiente de llegar" en Pedidos.');
 }
 
 function setEncargueFilter(f, btn) {
